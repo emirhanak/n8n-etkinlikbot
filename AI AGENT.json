@@ -1,0 +1,2143 @@
+{
+  "name": "AI AGENT",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -2656,
+        1088
+      ],
+      "id": "446a2032-d2e3-432e-aaea-05c1802f22a7",
+      "name": "Telegram Trigger",
+      "webhookId": "3c59a256-55c6-4362-b481-e62c9eeafb17",
+      "credentials": {
+        "telegramApi": {
+          "id": "QoDzk1qxE9fA9rpZ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=http://127.0.0.1:8100/blend",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "city",
+              "value": "={{ $node[\"ResolveCity\"].json[\"city\"] }}"
+            },
+            {
+              "name": "plus_hours",
+              "value": "={{\n(() => {\n  const ix = $itemIndex;\n  const safePick = (name) => {\n    try { return $items(name)[ix]?.json?.plus_hours } catch { return undefined }\n  }\n  const raw = safePick('BuildFromAgent') ?? safePick('CalcWindow') ?? $json.plus_hours ?? 0;\n  const n = Number(raw);\n  return Number.isFinite(n) ? n : 0;\n})()\n}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        288,
+        -464
+      ],
+      "id": "42d3488f-d8b9-4a4d-9d35-d7e8ffe478f3",
+      "name": "HTTP Request – Blend (GET)"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $node[\"STATE\"].json[\"chat_id\"] }}",
+        "text": "={{\n(() => {\n  const ix = typeof $itemIndex === 'number' ? $itemIndex : 0;\n\n  const nodeJson = (name) => {\n    try { const j = $node[name]?.json; if (j) return j; } catch (_) {}\n    try { const j2 = $items(name)?.[ix]?.json; if (j2) return j2; } catch (_) {}\n    return {};\n  };\n  const pick = (name, key) => {\n    try {\n      const v1 = $node[name]?.json?.[key];\n      if (v1 !== undefined && v1 !== null && String(v1).trim() !== '') return v1;\n    } catch (_) {}\n    try {\n      const v2 = $items(name)?.[ix]?.json?.[key];\n      if (v2 !== undefined && v2 !== null && String(v2).trim() !== '') return v2;\n    } catch (_) {}\n    return undefined;\n  };\n\n  const s   = nodeJson(\"SummarizeSlice\");\n  const st  = nodeJson(\"STATE\");\n  const rc  = nodeJson(\"ResolveCity\");\n  const cal = nodeJson(\"fakecalendar\");\n\n  // Etkinlik adı: STATE -> BuildFromAgent -> CalcWindow -> ''\n  const nameRaw = st.event_name\n               ?? pick(\"BuildFromAgent\",\"event_name\")\n               ?? pick(\"CalcWindow\",\"event_name\")\n               ?? \"\";\n  const name = String(nameRaw ?? \"\").trim();\n  const nameLine = name ? `Etkinlik: ${name}` : \"Etkinlik: \";\n\n  // Konum\n  const loc = rc.display_name\n           || rc.city\n           || pick(\"BuildFromAgent\",\"location\")\n           || pick(\"CalcWindow\",\"location\")\n           || \"\";\n\n  // Zaman\n  const startLocal = s.start_local\n                  ?? pick(\"BuildFromAgent\",\"start_local\")\n                  ?? pick(\"CalcWindow\",\"start_local\")\n                  ?? \"\";\n  const endLocal   = s.end_local\n                  ?? pick(\"BuildFromAgent\",\"end_local\")\n                  ?? pick(\"CalcWindow\",\"end_local\")\n                  ?? \"\";\n\n  // Metinler (boşsa “—”)\n  const tempR = (s.avg_temp_c_r ?? \"\") !== \"\" ? `${s.avg_temp_c_r}°C` : \"—\";\n  const windR = (s.max_wind_kph_r ?? \"\") !== \"\" ? `${s.max_wind_kph_r} km/sa` : \"—\";\n\n  // Yağış\n  const pct = Number(s.rain_prob_hint);\n  const pctStr = Number.isFinite(pct) ? ` (~${pct}%)` : \"\";\n  const rain  = s.rain ? `Var/Muhtemel${pctStr}` : \"Beklenmiyor\";\n\n  const tick  = s.is_ok ? \"✅ Uygun\" : \"⚠️ Uygun değil\";\n  const warn  = s.warn ? `: ${s.warn}` : \"\";\n\n  const htmlLink = cal.htmlLink || \"\";\n\n  return `${nameLine}\nYer: ${loc}\nZaman: ${startLocal} → ${endLocal}\nSıcaklık (ortalama): ${tempR}\nRüzgâr (maks): ${windR}\nYağış: ${rain}\n${tick}${warn}${htmlLink ? `\\nTakvim: ${htmlLink}` : \"\"}`;\n})()\n}}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1632,
+        -464
+      ],
+      "id": "1727399f-d378-4ee2-81e1-321947de6bc6",
+      "name": "Telegram Send – RESULT",
+      "webhookId": "4e56f8dd-bc20-4597-9c16-38714c98a917",
+      "credentials": {
+        "telegramApi": {
+          "id": "QoDzk1qxE9fA9rpZ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b2f6ef99-a589-4c5c-bf97-27f133577ab3",
+              "leftValue": "={{$json.resolve_ok}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -160,
+        -368
+      ],
+      "id": "a428f7ab-b990-496e-9e6a-e96848e3b134",
+      "name": "IF – resolve_ok?"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $node[\"Telegram Trigger\"].json.message.chat.id }}",
+        "text": "={{$json.prompt}}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        64,
+        -272
+      ],
+      "id": "02fe673c-e63a-480d-b2ba-66b0c1045de7",
+      "name": "Telegram Send – Şehir hatası",
+      "webhookId": "b7406618-e68b-4679-8103-f149024fe78d",
+      "credentials": {
+        "telegramApi": {
+          "id": "QoDzk1qxE9fA9rpZ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1FFEqvPgy-Byhj6gKg_A7HemXfZW5oaVunPw1SM1wMcY",
+          "mode": "list",
+          "cachedResultName": "events",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FFEqvPgy-Byhj6gKg_A7HemXfZW5oaVunPw1SM1wMcY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sayfa1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FFEqvPgy-Byhj6gKg_A7HemXfZW5oaVunPw1SM1wMcY/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{$node[\"BuildEventRecord\"].json[\"id\"]}}",
+            "chat_id": "={{$node[\"BuildEventRecord\"].json[\"chat_id\"]}}",
+            "event_name": "={{\n(() => {\n  const ix = typeof $itemIndex === 'number' ? $itemIndex : 0;\n  if ($json?.event_name) return $json.event_name;\n\n  const pick = (name) => {\n    try { return $items(name)?.[ix]?.json?.event_name } catch { return undefined }\n  };\n\n  return pick('BuildFromAgent') ?? pick('CalcWindow') ?? '';\n})()\n}}",
+            "city": "={{$node[\"ResolveCity\"].json[\"city\"]}}",
+            "start_iso": "={{$node[\"SummarizeSlice\"].json[\"start\"]}}",
+            "end_iso": "={{$node[\"SummarizeSlice\"].json[\"end\"]}}",
+            "avg_temp_c": "={{$node[\"SummarizeSlice\"].json[\"avg_temp_c\"]}}",
+            "max_wind_kph": "={{$node[\"SummarizeSlice\"].json[\"max_wind_kph\"]}}",
+            "rain_prob": "={{$node[\"SummarizeSlice\"].json[\"rain_prob_hint\"]}}",
+            "is_ok": "={{$node[\"SummarizeSlice\"].json[\"is_ok\"]}}",
+            "verdict": "={{$node[\"SummarizeSlice\"].json[\"verdict\"]}}",
+            "created_at": "={{$now}}",
+            "updated_at": "={{$now}}",
+            "calendar_id": "80c660beb8dfc0b73441db5a18a11851b86c86621cc8a8849dd4051ae5a5cadc@group.calendar.google.com",
+            "status": "active"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event_name",
+              "displayName": "event_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "city",
+              "displayName": "city",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "start_iso",
+              "displayName": "start_iso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "end_iso",
+              "displayName": "end_iso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "avg_temp_c",
+              "displayName": "avg_temp_c",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "max_wind_kph",
+              "displayName": "max_wind_kph",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "rain_prob",
+              "displayName": "rain_prob",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "is_ok",
+              "displayName": "is_ok",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "verdict",
+              "displayName": "verdict",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gcal_event_id",
+              "displayName": "gcal_event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "cancelled_at",
+              "displayName": "cancelled_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "calendar_id",
+              "displayName": "calendar_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        960,
+        -464
+      ],
+      "id": "5a627a19-e980-4acf-bf17-1dc101f45f46",
+      "name": "Google Sheets – Append (events sayfası)",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Az0tEeE0WdXUVAtZ",
+          "name": "GoogleAuth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1FFEqvPgy-Byhj6gKg_A7HemXfZW5oaVunPw1SM1wMcY",
+          "mode": "list",
+          "cachedResultName": "events",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FFEqvPgy-Byhj6gKg_A7HemXfZW5oaVunPw1SM1wMcY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sayfa1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FFEqvPgy-Byhj6gKg_A7HemXfZW5oaVunPw1SM1wMcY/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{$node[\"BuildEventRecord\"].json[\"id\"]}}",
+            "gcal_event_id": "={{$node['fakecalendar'].json['id']}}",
+            "updated_at": "={{$now}}",
+            "calendar_id": "80c660beb8dfc0b73441db5a18a11851b86c86621cc8a8849dd4051ae5a5cadc@group.calendar.google.com"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event_name",
+              "displayName": "event_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "city",
+              "displayName": "city",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "start_iso",
+              "displayName": "start_iso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "end_iso",
+              "displayName": "end_iso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "avg_temp_c",
+              "displayName": "avg_temp_c",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "max_wind_kph",
+              "displayName": "max_wind_kph",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "rain_prob",
+              "displayName": "rain_prob",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "is_ok",
+              "displayName": "is_ok",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "verdict",
+              "displayName": "verdict",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gcal_event_id",
+              "displayName": "gcal_event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "cancelled_at",
+              "displayName": "cancelled_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "calendar_id",
+              "displayName": "calendar_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1408,
+        -464
+      ],
+      "id": "bb639b68-5d2a-49c8-aca5-fdc60e41429e",
+      "name": "Google Sheets – Update",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Az0tEeE0WdXUVAtZ",
+          "name": "GoogleAuth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// === Function: BuildEventRecord ===\nconst id = String(Date.now());\nreturn [{\n  json: {\n    id,\n    chat_id: +$node[\"STATE\"].json[\"chat_id\"],\n    event_name: $node[\"STATE\"].json[\"event_name\"],\n    city: $node[\"ResolveCity\"].json[\"city\"],\nstart_iso: $node[\"SummarizeSlice\"].json[\"start\"],\nend_iso:   $node[\"SummarizeSlice\"].json[\"end\"],\n    avg_temp_c: $node[\"SummarizeSlice\"].json[\"avg_temp_c\"],\n    max_wind_kph: $node[\"SummarizeSlice\"].json[\"max_wind_kph\"],\n    rain_prob: $node[\"SummarizeSlice\"].json[\"rain_prob_hint\"],\n    is_ok: $node[\"SummarizeSlice\"].json[\"is_ok\"],\n    verdict: $node[\"SummarizeSlice\"].json[\"verdict\"],\n    gcal_event_id: \"\",\n    created_at: new Date().toISOString(),\n    updated_at: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        736,
+        -464
+      ],
+      "id": "fcc11529-d231-45d8-aac1-b9a064404c5b",
+      "name": "BuildEventRecord"
+    },
+    {
+      "parameters": {
+        "jsCode": "// === Parametreler =================================================\nconst TEMP_OK_MIN   = 22;\nconst WIND_MAX_KPH  = 26;\nconst RAIN_PROB_TH  = 0.30;      // %30 eşik (istersen 0.40/0.50 yap)\nconst RAIN_MM_THRESHOLD = 0.2;   // mm/saat: çiselemeyi saymamak için eşik\nconst TZ            = 'Europe/Istanbul';\n\n// === Yardımcılar ==================================================\nconst mean = (arr) => {\n  const v = arr.filter(x => Number.isFinite(x));\n  return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null;\n};\nconst max = (arr) => {\n  const v = arr.filter(x => Number.isFinite(x));\n  return v.length ? Math.max(...v) : null;\n};\nconst toLocal = (iso) => new Date(iso).toLocaleString('tr-TR', {\n  timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',\n  hour: '2-digit', minute: '2-digit'\n});\nconst parseBlendRowTime = (s) => new Date(s.replace(' ', 'T') + '+03:00');\n\n// $node/$items güvenli okuma\nconst safeGetFromNode = (nodeName, key) => {\n  try { const v = $node[nodeName]?.json?.[key]; if (v !== undefined) return v; } catch (_) {}\n  try {\n    const ix = typeof $itemIndex === 'number' ? $itemIndex : 0;\n    const v = $items(nodeName)?.[ix]?.json?.[key];\n    if (v !== undefined) return v;\n  } catch (_) {}\n  return undefined;\n};\n\n// === Girdiler =====================================================\nconst blend = $json;\nconst tl = Array.isArray(blend.timeline) ? blend.timeline : [];\n\nconst startISO =\n  safeGetFromNode('BuildFromAgent', 'start_iso') ??\n  safeGetFromNode('CalcWindow',    'start_iso') ??\n  $json?.start_iso;\n\nconst endISO =\n  safeGetFromNode('BuildFromAgent', 'end_iso') ??\n  safeGetFromNode('CalcWindow',    'end_iso') ??\n  $json?.end_iso;\n\nif (!startISO || !endISO) {\n  return [{ json: {\n    start: startISO ?? null, end: endISO ?? null,\n    start_local: startISO ? toLocal(startISO) : null,\n    end_local: endISO ? toLocal(endISO) : null,\n    avg_temp_c: null, avg_temp_c_r: null,\n    max_wind_kph: null, max_wind_kph_r: null,\n    rain: null, rain_prob_hint: 0, is_ok: false,\n    verdict: 'Başlangıç/bitiş zamanı bulunamadı (BuildFromAgent/CalcWindow).',\n    warn: 'Başlangıç/bitiş zamanı yok: akış kollarını kontrol et.'\n  }}];\n}\n\nconst s = new Date(startISO);\nconst e = new Date(endISO);\n\n// === Dilim seçimi ================================================\nconst slice = tl.filter(h => {\n  const t = parseBlendRowTime(h.time);\n  return t >= s && t <= e;\n});\n\nif (!slice.length) {\n  return [{ json: {\n    start: startISO, end: endISO,\n    start_local: toLocal(startISO), end_local: toLocal(endISO),\n    avg_temp_c: null, avg_temp_c_r: null,\n    max_wind_kph: null, max_wind_kph_r: null,\n    rain: null, rain_prob_hint: 0, is_ok: false,\n    verdict: 'Veri bulunamadı (seçilen aralıkta saat yok).',\n    warn: 'Veri bulunamadı (seçilen aralıkta saat yok).'\n  }}];\n}\n\n// === Saatlik değerleri topla (SADECE API verileri) ===============\nconst Temps = [];\nconst Winds = [];\nconst Pops  = [];             // 0..100: API'den gelen POP varsa\nlet popFieldUsed = '';        // hangi POP alanını kullandık (API)\nlet rainHits = 0;             // mm/saat eşiğine göre yağışlı saat sayısı\n\n// Sadece API kökenli POP alanlarını dene\nconst apiPopCandidates = ['pop','prcp_prob','precip_probability','precip_prob','rain_prob'];\n\nconst popSamples = [];\n\nfor (const h of slice) {\n  // Sıcaklık / rüzgar (API)\n  const t = Number(h?.temp?.api);\n  const w = Number(h?.wspd?.api);\n  if (Number.isFinite(t)) Temps.push(t);\n  if (Number.isFinite(w)) Winds.push(w);\n\n  // POP (sadece API alanları; AI kullanılmaz)\n  let rawPop;\n  for (const key of apiPopCandidates) {\n    const v = h?.[key];\n    if (v !== undefined && v !== null && v !== '') {\n      const num = Number(v);\n      if (!isNaN(num)) { rawPop = num; popFieldUsed = key; break; }\n    }\n  }\n  if (rawPop !== undefined) {\n    const pct = rawPop <= 1 ? rawPop * 100 : rawPop; // 0..1 ise %'ye çevir\n    if (Number.isFinite(pct)) {\n      Pops.push(pct);\n      if (popSamples.length < 3) popSamples.push(pct);\n    }\n  }\n\n  // Yağışlı saat: SADECE API mm/saat\n  const prcpApiMm = Number(h?.prcp?.api ?? 0);\n  const rainy = Number.isFinite(prcpApiMm) && prcpApiMm >= RAIN_MM_THRESHOLD;\n  if (rainy) rainHits += 1;\n}\n\n// === Özet metrikler ==============================================\nconst avg_temp_c     = mean(Temps);\nconst avg_temp_c_r   = Number.isFinite(avg_temp_c) ? Math.round(avg_temp_c) : null;\n\nconst max_wind_kph   = max(Winds);\nconst max_wind_kph_r = Number.isFinite(max_wind_kph) ? Math.round(max_wind_kph) : null;\n\n// POP varsa ortalamayı kullan; yoksa mm/saat oranından türet\nlet rain_prob_pct;\nlet pop_source = '';\n\nif (Pops.length) {\n  rain_prob_pct = Math.round(mean(Pops));\n  pop_source = popFieldUsed || 'api_pop_avg';\n} else {\n  const ratio = slice.length ? (rainHits / slice.length) : 0;\n  rain_prob_pct = Math.round(ratio * 100);\n  pop_source = 'ratio_from_prcp_api';\n}\n\n// 0..100 aralığına sıkıştır\nrain_prob_pct = Math.min(100, Math.max(0, Number(rain_prob_pct) || 0));\n\n// “yağış var/muhtemel” sinyali\nconst rain = (rain_prob_pct >= RAIN_PROB_TH * 100) || (rainHits > 0);\n\n// === Uygunluk / gerekçeler ======================================\nconst reasons = [];\nif (avg_temp_c !== null && avg_temp_c < TEMP_OK_MIN) reasons.push(`sıcaklık düşük (${avg_temp_c_r}°C)`);\nif (max_wind_kph !== null && max_wind_kph > WIND_MAX_KPH) reasons.push(`rüzgâr kuvvetli (${max_wind_kph_r} km/sa)`);\nif (rain) reasons.push(`yağış ihtimali (${rain_prob_pct}%)`);\n\nconst is_ok  = reasons.length === 0;\nconst verdict = is_ok ? '' : ` ${reasons.join(', ')}`;\nconst warn    = is_ok ? '' : verdict;\n\n// === Çıktı =======================================================\nreturn [{\n  json: {\n    start: startISO,\n    end: endISO,\n    start_local: toLocal(startISO),\n    end_local: toLocal(endISO),\n    avg_temp_c,\n    avg_temp_c_r,\n    max_wind_kph,\n    max_wind_kph_r,\n    rain,\n    rain_prob_hint: rain_prob_pct,\n    pop_source,\n    pop_samples: popSamples,\n    is_ok,\n    verdict,\n    warn\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        512,
+        -464
+      ],
+      "id": "cb0e1f98-05dd-422c-9ff1-418ab9a0226d",
+      "name": "SummarizeSlice"
+    },
+    {
+      "parameters": {
+        "jsCode": "// === Function: CalcWindow ===\nconst endISO = $node[\"STATE\"].json[\"end_iso\"];\nconst now = new Date();\nconst end = new Date(endISO);\nconst out = { ...$json };\nif (out.plus_hours == null && out.start_iso) {\n  out.plus_hours = Math.max(0, Math.round((new Date(out.start_iso) - new Date())/36e5));\n}\nreturn [{ json: out }];\n\n\nconst MAX_WINDOW_HOURS = 120;\nconst MAX_PLUS = MAX_WINDOW_HOURS - 24; // 96\n\nlet hoursNeeded = Math.ceil((end - now) / 3600000);\nhoursNeeded = Math.max(hoursNeeded, 1);\n\nlet plus_hours = Math.max(1, hoursNeeded - 24);\nplus_hours = Math.min(plus_hours, MAX_PLUS);\n\nreturn [{ json: { plus_hours, chat_id: $node[\"STATE\"].json[\"chat_id\"] } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        64,
+        -464
+      ],
+      "id": "edd79268-ebbf-4a4e-ab6e-67af172fa5f8",
+      "name": "CalcWindow"
+    },
+    {
+      "parameters": {
+        "jsCode": "// === ResolveCity (Run once for EACH item) ===\n\nfunction norm(s){ return (s ?? \"\").toString().trim(); }\nfunction lowerTr(s){\n  return norm(s)\n    .toLocaleLowerCase('tr-TR')\n    .normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'')\n    .replace(/ı/g,'i')        // <-- KRİTİK: dot’suz ı'yı i'ye çevir\n    .replace(/ğ/g,'g').replace(/ü/g,'u')\n    .replace(/ş/g,'s').replace(/ö/g,'o').replace(/ç/g,'c');\n}\nfunction cleanQuery(q){\n  return (q||\"\").replace(/\\b(merkez|il|ilce|ilçe|merkezi)\\b/g,'').replace(/\\s+/g,' ').trim();\n}\n\nconst ILLER = [\"Adana\",\"Adıyaman\",\"Afyonkarahisar\",\"Ağrı\",\"Aksaray\",\"Amasya\",\"Ankara\",\"Antalya\",\"Ardahan\",\"Artvin\",\"Aydın\",\n\"Balıkesir\",\"Bartın\",\"Batman\",\"Bayburt\",\"Bilecik\",\"Bingöl\",\"Bitlis\",\"Bolu\",\"Burdur\",\"Bursa\",\"Çanakkale\",\"Çankırı\",\"Çorum\",\n\"Denizli\",\"Diyarbakır\",\"Düzce\",\"Edirne\",\"Elazığ\",\"Erzincan\",\"Erzurum\",\"Eskişehir\",\"Gaziantep\",\"Giresun\",\"Gümüşhane\",\"Hakkari\",\n\"Hatay\",\"Iğdır\",\"Isparta\",\"İstanbul\",\"İzmir\",\"Kahramanmaraş\",\"Karabük\",\"Karaman\",\"Kars\",\"Kastamonu\",\"Kayseri\",\"Kırıkkale\",\n\"Kırklareli\",\"Kırşehir\",\"Kilis\",\"Kocaeli\",\"Konya\",\"Kütahya\",\"Malatya\",\"Manisa\",\"Mardin\",\"Mersin\",\"Muğla\",\"Muş\",\"Nevşehir\",\n\"Niğde\",\"Ordu\",\"Osmaniye\",\"Rize\",\"Sakarya\",\"Samsun\",\"Siirt\",\"Sinop\",\"Sivas\",\"Şanlıurfa\",\"Şırnak\",\"Tekirdağ\",\"Tokat\",\"Trabzon\",\n\"Tunceli\",\"Uşak\",\"Van\",\"Yalova\",\"Yozgat\",\"Zonguldak\"];\nconst IL_KEY = Object.fromEntries(ILLER.map(n => [lowerTr(n), n]));\n\nconst ILCE2IL = {\n  sapanca:\"Sakarya\", serdivan:\"Sakarya\", akyazi:\"Sakarya\", karasu:\"Sakarya\", adapazari:\"Sakarya\",\n  izmit:\"Kocaeli\", basiskele:\"Kocaeli\", kartepe:\"Kocaeli\", gebze:\"Kocaeli\", darica:\"Kocaeli\",kandira:\"Kocaeli\",Kandıra:\"Kocaeli\",\n  kadikoy:\"İstanbul\", uskudar:\"İstanbul\", besiktas:\"İstanbul\", atasehir:\"İstanbul\", ataşehir:\"İstanbul\",\n  cekmekoy:\"İstanbul\", pendik:\"İstanbul\", maltepe:\"İstanbul\", sariyer:\"İstanbul\", bagcilar:\"İstanbul\",\n  bakirkoy:\"İstanbul\", avcilar:\"İstanbul\", esenyurt:\"İstanbul\", basaksehir:\"İstanbul\", sultangazi:\"İstanbul\",\n  kucukcekmece:\"İstanbul\", buyukcekmece:\"İstanbul\", fatih:\"İstanbul\", beyoglu:\"İstanbul\",\n  konyaalti:\"Antalya\", muratpasa:\"Antalya\", kepez:\"Antalya\"\n};\n\nconst chat_id = $json.chat_id ?? $node[\"Telegram Trigger\"].json.message.chat.id;\nconst rawLoc  = ($json.location ?? $json.city ?? $node[\"STATE\"].json.location ?? \"\").toString();\nconst q       = cleanQuery(lowerTr(rawLoc));\n\n// 1) doğrudan il\nlet city = IL_KEY[q] ?? null;\n// 2) içeren il\nif (!city) for (const k in IL_KEY) if (q.includes(k)) { city = IL_KEY[k]; break; }\n// 3) ilçe → il\nif (!city) {\n  city = ILCE2IL[q] ?? null;\n  if (!city) for (const k in ILCE2IL) if (q.includes(k)) { city = ILCE2IL[k]; break; }\n}\n\nif (!city) {\n  return [{ json: { ...$json, chat_id, resolve_ok: false,\n    prompt: \"İli anlayamadım. 81 ilden birini yaz (örn. Sakarya, Kocaeli, İstanbul).\" } }];\n}\n\nreturn [{ json: { ...$json, chat_id, resolve_ok: true,\n  city, display_name: `${rawLoc} → ${city}` } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        -368
+      ],
+      "id": "ff2e9141-0eb5-43f3-bc71-733ae0300e02",
+      "name": "ResolveCity"
+    },
+    {
+      "parameters": {
+        "jsCode": "// === Function: STATE (TR saatine uyumlu, iptal FSM düzeltilmiş) ===\n\n// -- Yardımcılar ---------------------------------------------------\nfunction norm(s){ return (s ?? \"\").toString().trim(); }\nfunction lowerTr(s){\n  // Türkçe güvenli küçültme + birleşik/aksan temizleme + latinleştirme\n  return norm(s)\n    .toLocaleLowerCase('tr-TR')              // İ→i, I→ı doğru\n    .normalize('NFKD')                       // birleşik karakterleri ayır\n    .replace(/[\\u0300-\\u036f]/g,'')          // aksanları sil\n    .replace(/ğ/g,'g').replace(/ü/g,'u')\n    .replace(/ş/g,'s').replace(/ö/g,'o')\n    .replace(/ç/g,'c');                      // ascii uyumlu\n}\nfunction cleanWord(s){\n  // TR normalize + noktalama/simge temizliği\n  return lowerTr(s).replace(/[^\\p{L}\\p{N}]+/gu, \"\").trim();\n}\n\n// 6 eylul / 06.09 / 6-09 vb.\nfunction parseDateTr(s){\n  const txt = lowerTr(s).replace(/\\s+/g,' ').trim();\n  const months = {\n    \"ocak\":1,\"subat\":2,\"mart\":3,\"nisan\":4,\"mayis\":5,\"haziran\":6,\n    \"temmuz\":7,\"agustos\":8,\"eylul\":9,\"ekim\":10,\"kasim\":11,\"aralik\":12\n  };\n\n  // 06.09 ya da 06/09\n  let m = txt.match(/^(\\d{1,2})[\\.\\/\\-](\\d{1,2})$/);\n  if (m) return { day:+m[1], month:+m[2] };\n\n  // 6 eylul\n  m = txt.match(/^(\\d{1,2})\\s+([a-zçğıöşü]+)$/i);\n  if (m) {\n    const mon = months[lowerTr(m[2])];\n    if (mon) return { day:+m[1], month:mon };\n  }\n  return null;\n}\n\n// 14-19 / 14:00-19:00 / 14.00–19.00\nfunction parseTimeRange(s){\n  const txt = norm(s).replace(/\\s/g,'');\n  const m = txt.match(/^(\\d{1,2})[:\\.]?(\\d{2})?[-–](\\d{1,2})[:\\.]?(\\d{2})?$/);\n  if (!m) return null;\n  const sh = +m[1], sm = m[2] ? +m[2] : 0;\n  const eh = +m[3], em = m[4] ? +m[4] : 0;\n  if (sh>23 || eh>23 || sm>59 || em>59) return null;\n  return { sh, sm, eh, em };\n}\n\n// -- Mesaj ve store ------------------------------------------------\nconst msg    = $json.message || $json;\nconst chatId = msg?.chat?.id ?? msg?.from?.id;\nconst text   = norm(msg?.text);\nconst t      = lowerTr(text);\nconst tw     = cleanWord(text); // onay/ret için tek kelime\n\nconst store = $getWorkflowStaticData('global');\nstore.users  = store.users  || {};\nstore.cancel = store.cancel || {}; // iptal FSM konteyneri\nif (!store.users[chatId]) store.users[chatId] = { state: \"idle\", payload: {} };\nlet st   = store.users[chatId];\nlet cctx = store.cancel[chatId] || (store.cancel[chatId] = {});\n\n// Genel “iptal”\nif (t === \"iptal\") {\n  store.users[chatId]  = { state: \"idle\", payload: {} };\n  store.cancel[chatId] = {};\n  return [{ json: { chat_id: chatId, ready: false, prompt: \"İşlem iptal. Yeni bir etkinlik için 'planla' yaz.\" } }];\n}\n\n/* =========================\n   PLAN İPTAL AKIŞI (FSM)\n   ========================= */\n\n// iptal akışını başlat\nif (t === \"plan iptal\" || t === \"iptal et\" || t === \"etkinlik iptal\") {\n  cctx.step = \"pick\";\n  return [{ json: { chat_id: chatId, cancel: true } }];\n}\n\n// seçim bekleniyorsa\nif (cctx.step === \"pick\") {\n  const options = Array.isArray(cctx.options) ? cctx.options : [];\n\n  // boş liste\n  if (!options.length) {\n    store.cancel[chatId] = {};\n    return [{\n      json: {\n        chat_id: chatId,\n        cancelEmpty: true,\n        prompt: \"Aktif etkinlik bulunamadı. Yeni bir plan için 'planla' yazabilirsin.\"\n      }\n    }];\n  }\n\n  // numara ya da isimle seçim\n  let sel = null;\n  const n = parseInt(text, 10);\n  if (!isNaN(n) && n >= 1 && n <= options.length) {\n    sel = options[n - 1];\n  } else {\n    const q = lowerTr(text);\n    sel = options.find(o =>\n      lowerTr(o.title || \"\").includes(q) ||\n      lowerTr(o.city  || \"\").includes(q)\n    );\n  }\n\n  if (!sel) {\n    return [{\n      json: {\n        chat_id: chatId,\n        cancelAction1: 'ask_confirm',\n        prompt: \"Eşleşme bulunamadı. Listedeki numarayı (1/2/..) ya da adın bir kısmını yaz.\"\n      }\n    }];\n  }\n\n  cctx.selected = sel;\n  cctx.step = \"confirm\";\n\n  const title = sel.title || \"Etkinlik\";\n  const city  = sel.city  || \"\";\n  const ask   = `“${title}${city ? \" — \" + city : \"\"}” iptal edilsin mi? (evet/hayır)`;\n\n  return [{ json: { chat_id: chatId, cancelAction1: 'ask_confirm', prompt: ask } }];\n}\n\n// onay bekleniyorsa\nif (cctx.step === \"confirm\") {\n  const YES = /^(e|evet|onay|onayla|ok|okey|tamam|y|yes|sil|silinsin)$/i;\n  const NO  = /^(h|hayir|hayır|no|n|iptal|vazgec|vazgeç|cancel)$/i;\n\n  if (YES.test(tw)) {\n    const sel = cctx.selected || {};\n    const sheet_id      = sel.id;\n    const gcal_event_id = sel.gcal_event_id;\n\n    const CAL_ID_FALLBACK = '80c660beb8dfc0b73441db5a18a11851b86c86621cc8a8849dd4051ae5a5cadc@group.calendar.google.com';\n    const calendar_id = sel.calendar_id || CAL_ID_FALLBACK;\n\n    store.cancel[chatId] = {};\n\n    if (!gcal_event_id) {\n      return [{\n        json: {\n          chat_id: chatId,\n          cancelAction2: 'abort',\n          prompt: \"Etkinliğin kimliği bulunamadı. Lütfen listeden yeniden seçin (plan iptal).\"\n        }\n      }];\n    }\n\n    return [{\n      json: {\n        chat_id: chatId,\n        cancelAction2: 'do',\n        sheet_id,\n        gcal_event_id,\n        calendar_id\n      }\n    }];\n  }\n\n  if (NO.test(tw)) {\n    store.cancel[chatId] = {};\n    return [{ json: { chat_id: chatId, cancelAction2: 'abort', prompt: \"İptal işleminden vazgeçildi.\" } }];\n  }\n\n  return [{\n    json: { chat_id: chatId, cancelAction1: 'ask_confirm', prompt: \"Anlamadım. 'evet' ya da 'hayır' yazın.\" }\n  }];\n}\n\n/* =========================\n   PLAN OLUŞTURMA AKIŞI\n   ========================= */\n\n// Başlangıç\nif (st.state === \"idle\") {\n  // wizard'ı başlat\n  if ([\"planla\",\"/start\",\"basla\",\"başla\"].includes(t)) {\n    st.state = \"awaiting_event_name\";\n    return [{\n      json: {\n        chat_id: chatId,\n        ready: false,\n        wizard_prompt: \"Tamam. Etkinliğin adı ne olsun? (örn. BBQ, Piknik, Mangal)\"\n      }\n    }];\n  }\n\n  // serbest cümle → ajan'a (Gemini) gönder\n  if (t && ![\"plan iptal\",\"etkinlik iptal\",\"iptal et\"].includes(t)) {\n    return [{\n      json: {\n        chat_id: chatId,\n        useAgent: true,\n        user_text: text\n      }\n    }];\n  }\n\n  // boş/selam vb. → yardım\n  return [{\n    json: {\n      chat_id: chatId,\n      ready: false,\n      wizard_prompt: \"Bir etkinlik için 'planla' yazabilir ya da doğal cümle kurabilirsin: “cumartesi 14-19 izmir piknik”.\"\n    }\n  }];\n}\n\n\n// Etkinlik adı\nif (st.state === \"awaiting_event_name\") {\n  st.payload.event_name = text;\n  st.state = \"awaiting_location\";\n  return [{ json: { chat_id: chatId, ready: false, prompt: `${text} kaydedildi. Etkinlik yeri nerede olsun? (örn. Sapanca, Başiskele, Kartepe...)` } }];\n}\n\n// Konum (erken validasyon)\nif (st.state === \"awaiting_location\") {\n  const loc = text;\n  const q   = lowerTr(loc);\n  const cities = [\"adana\",\"adiyaman\",\"afyonkarahisar\",\"agri\",\"aksaray\",\"amasya\",\"ankara\",\"antalya\",\"ardahan\",\"artvin\",\"aydin\",\n                  \"balikesir\",\"bartin\",\"batman\",\"bayburt\",\"bilecik\",\"bingol\",\"bitlis\",\"bolu\",\"burdur\",\"bursa\",\"canakkale\",\n                  \"cankiri\",\"corum\",\"denizli\",\"diyarbakir\",\"duzce\",\"edirne\",\"elazig\",\"erzincan\",\"erzurum\",\"eskisehir\",\n                  \"gaziantep\",\"giresun\",\"gumushane\",\"hakkari\",\"hatay\",\"igdir\",\"isparta\",\"istanbul\",\"izmir\",\"kahramanmaras\",\n                  \"karabuk\",\"karaman\",\"kars\",\"kastamonu\",\"kayseri\",\"kirikkale\",\"kirklareli\",\"kirsehir\",\"kilis\",\"kocaeli\",\n                  \"konya\",\"kutahya\",\"malatya\",\"manisa\",\"mardin\",\"mersin\",\"mugla\",\"mus\",\"nevsehir\",\"nigde\",\"ordu\",\"osmaniye\",\n                  \"rize\",\"sakarya\",\"samsun\",\"siirt\",\"sinop\",\"sivas\",\"sanliurfa\",\"sirnak\",\"tekirdag\",\"tokat\",\"trabzon\",\n                  \"tunceli\",\"usak\",\"van\",\"yalova\",\"yozgat\",\"zonguldak\"];\n  const ilce2il = { sapanca:\"sakarya\", serdivan:\"sakarya\", akyazi:\"sakarya\", karasu:\"sakarya\", adapazari:\"sakarya\",\n                     izmit:\"kocaeli\", basiskele:\"kocaeli\", kartepe:\"kocaeli\", gebze:\"kocaeli\", darica:\"kocaeli\" };\n\n  const ok = cities.some(c => q.includes(c)) || Object.keys(ilce2il).some(k => q.includes(k));\n\n  if (!ok) {\n    return [{ json: { chat_id: chatId, ready: false,\n      prompt: \"Konumu il/ilçe olarak yaz (örn. İzmir, Sapanca, Kartepe…)\" } }];\n  }\n\n  st.payload.location = loc;\n  st.state = \"awaiting_date\";\n  return [{ json: { chat_id: chatId, ready: false, prompt: \"Hangi tarih? (örn. 6 Eylül veya 06.09)\" } }];\n}\n\n// Tarih\nconst d = st.state === \"awaiting_date\" ? parseDateTr(text) : null;\nif (st.state === \"awaiting_date\") {\n  if (!d)\n    return [{ json: { chat_id: chatId, ready: false, prompt: \"Lütfen geçerli bir tarih yaz (örn. 6 Eylül / 06.09).\" } }];\n  st.payload.day   = d.day;\n  st.payload.month = d.month;\n  st.state = \"awaiting_time\";\n  return [{ json: { chat_id: chatId, ready: false, prompt: \"Saat aralığı? (örn. 14:00–19:00)\" } }];\n}\n\n// Saat aralığı\nif (st.state === \"awaiting_time\") {\n  const r = parseTimeRange(text);\n  if (!r)\n    return [{ json: { chat_id: chatId, ready: false, prompt: \"Saat aralığını şuna benzer yaz: 14:00–19:00\" } }];\n\n  const year = new Date().getFullYear();\n  const pad  = (n)=>String(n).padStart(2,'0');\n\n  const startLocalStr = `${year}-${pad(st.payload.month)}-${pad(st.payload.day)}T${pad(r.sh)}:${pad(r.sm)}:00+03:00`;\n  let   endLocalStr   = `${year}-${pad(st.payload.month)}-${pad(st.payload.day)}T${pad(r.eh)}:${pad(r.em)}:00+03:00`;\n\n  let startLocal = new Date(startLocalStr);\n  let endLocal   = new Date(endLocalStr);\n  if (endLocal <= startLocal) endLocal.setDate(endLocal.getDate() + 1);\n\n  const out = {\n    chat_id: chatId,\n    ready: true,\n    event_name: st.payload.event_name,\n    location: st.payload.location,\n    start_iso: startLocal.toISOString(),\n    end_iso:   endLocal.toISOString(),\n  };\n\n  store.users[chatId] = { state: \"idle\", payload: {} };\n  return [{ json: out }];\n}\n\n// Fallback\nreturn [{ json: { chat_id: chatId, ready: false, prompt: \"Anlamadım. Yeni bir etkinlik için 'planla' yaz.\" } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2432,
+        1088
+      ],
+      "id": "daf639eb-1136-4b0f-a6cf-49a54391aade",
+      "name": "STATE"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://www.googleapis.com/calendar/v3/calendars/80c660beb8dfc0b73441db5a18a11851b86c86621cc8a8849dd4051ae5a5cadc@group.calendar.google.com/events",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"summary\": \"{{$json.event_name || 'Etkinlik'}}\",\n  \"description\": \"chat_id={{$node['STATE'].json['chat_id']}} | {{$json.city || ''}} | {{$json.verdict || ''}}\",\n  \"start\": { \"dateTime\": \"{{$json.start_iso}}\", \"timeZone\": \"Europe/Istanbul\" },\n  \"end\":   { \"dateTime\": \"{{$json.end_iso}}\",   \"timeZone\": \"Europe/Istanbul\" }\n  }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1184,
+        -464
+      ],
+      "id": "05a407a5-76e7-4be8-8d8c-13a908b700b5",
+      "name": "fakecalendar",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "KDCj4wjQ1ghvAD0F",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1FFEqvPgy-Byhj6gKg_A7HemXfZW5oaVunPw1SM1wMcY",
+          "mode": "list",
+          "cachedResultName": "events",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FFEqvPgy-Byhj6gKg_A7HemXfZW5oaVunPw1SM1wMcY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sayfa1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FFEqvPgy-Byhj6gKg_A7HemXfZW5oaVunPw1SM1wMcY/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -960,
+        512
+      ],
+      "id": "de589a66-5335-46cd-82ed-45c78147dcc0",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Az0tEeE0WdXUVAtZ",
+          "name": "GoogleAuth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const chatId = $node[\"STATE\"].json[\"chat_id\"];\nconst rows   = $input.all().map(i => i.json);\nconst CAL_ID = '80c660beb8dfc0b73441db5a18a11851b86c86621cc8a8849dd4051ae5a5cadc@group.calendar.google.com';\n\nconst active = rows.filter(r =>\n  String(r.chat_id) === String(chatId) &&\n  String((r.status || 'active')).toLowerCase() !== 'cancelled'\n);\n\nfunction toTR(iso){\n  try{\n    const d = new Date(iso);\n    return d.toLocaleString('tr-TR', {\n      timeZone: 'Europe/Istanbul',\n      hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit'\n    });\n  }catch(e){ return iso; }\n}\n\nconst options = active.map((r, i) => ({\n  idx: i + 1,\n  id: r.id,\n  title: r.event_name || '(adsız)',\n  city: r.city || '',\n  start_iso: r.start_iso,\n  end_iso: r.end_iso,\n  gcal_event_id: r.gcal_event_id || '',\n  calendar_id: r.calendar_id || CAL_ID\n}));\n\n// --- store / FSM ---\nconst store = $getWorkflowStaticData('global');\nstore.cancel = store.cancel || {};\nstore.cancel[chatId] = store.cancel[chatId] || {};\n\n// *** BOŞ LİSTE: Sadece mesaj ver, FSM'i sıfırla ve 'cancelEmpty' bayrağı gönder ***\nif (options.length === 0) {\n  store.cancel[chatId] = {}; // stuck olmasın\n  return [{\n    json: {\n      chat_id: chatId,\n      prompt: \"Aktif etkinliğiniz bulunamadı.\",\n      cancelEmpty: true\n    }\n  }];\n}\n\n// *** LİSTE VAR: başlığı ve seçenekleri yaz, FSM'i pick'e al ***\nstore.cancel[chatId].options = options;\nstore.cancel[chatId].step    = \"pick\";\n\nconst text =\n  \"Hangi etkinliği iptal etmek istiyorsunuz?\\n\\n\" +\n  options.map(o => `${o.idx}) ${o.title} — ${o.city} — ${toTR(o.start_iso)}–${toTR(o.end_iso)}`).join('\\n') +\n  \"\\n\\nNumarayı (1/2/..) ya da adın bir kısmını yazın.\";\n\nreturn [{ json: { chat_id: chatId, prompt: text } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -736,
+        512
+      ],
+      "id": "b75c207d-8701-4b9f-a635-b1a9e24bbf93",
+      "name": "FilterMyActive"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id || $node[\"STATE\"].json[\"chat_id\"] || $node[\"Telegram Trigger\"].json[\"message\"]?.chat?.id }}",
+        "text": "={{$json.prompt}}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -448,
+        512
+      ],
+      "id": "d346774d-c071-42d7-8b7f-bd3e8134e80e",
+      "name": "CANCEL_LIST",
+      "webhookId": "757e9c85-9216-472d-91a1-bd133b55c58c",
+      "credentials": {
+        "telegramApi": {
+          "id": "QoDzk1qxE9fA9rpZ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ \n  $json.chat_id \n  || $json.result?.chat?.id \n  || $json.chat?.id \n  || $node[\"STATE\"].json[\"chat_id\"] \n  || $node[\"Telegram Trigger\"].json[\"message\"]?.chat?.id \n}}",
+        "text": "={{$json.prompt}}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -1984,
+        1344
+      ],
+      "id": "b0c49571-3001-41fb-96ec-fc90443358b3",
+      "name": "CANCEL_CONFIRM",
+      "webhookId": "36ed3d6e-f299-46f7-ab4e-29f49d2d7464",
+      "credentials": {
+        "telegramApi": {
+          "id": "QoDzk1qxE9fA9rpZ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1FFEqvPgy-Byhj6gKg_A7HemXfZW5oaVunPw1SM1wMcY",
+          "mode": "list",
+          "cachedResultName": "events",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FFEqvPgy-Byhj6gKg_A7HemXfZW5oaVunPw1SM1wMcY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sayfa1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FFEqvPgy-Byhj6gKg_A7HemXfZW5oaVunPw1SM1wMcY/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "cancelled",
+            "cancelled_at": "={{$now}}",
+            "updated_at": "={{$now}}",
+            "id": "={{ $json.sheet_id ?? $json.id ?? $json.row_id }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "event_name",
+              "displayName": "event_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "city",
+              "displayName": "city",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "start_iso",
+              "displayName": "start_iso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "end_iso",
+              "displayName": "end_iso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "avg_temp_c",
+              "displayName": "avg_temp_c",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "max_wind_kph",
+              "displayName": "max_wind_kph",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "rain_prob",
+              "displayName": "rain_prob",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "is_ok",
+              "displayName": "is_ok",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "verdict",
+              "displayName": "verdict",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gcal_event_id",
+              "displayName": "gcal_event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "cancelled_at",
+              "displayName": "cancelled_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -1184,
+        704
+      ],
+      "id": "5440bf0c-3782-432c-a9ee-c15e8892f540",
+      "name": "Update (cancel)",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Az0tEeE0WdXUVAtZ",
+          "name": "GoogleAuth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $node[\"Telegram Trigger\"].json.message.chat.id }}",
+        "text": "=Etkinlik iptal edildi ve takvimden kaldırıldı. ✅",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -960,
+        704
+      ],
+      "id": "c4721b4e-1cc3-4573-82cf-25a1afa7c56e",
+      "name": "CANCEL_OK",
+      "webhookId": "581737cb-754c-4c43-a5a8-ef7e5b24a600",
+      "credentials": {
+        "telegramApi": {
+          "id": "QoDzk1qxE9fA9rpZ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d523bf7c-73c7-428f-83ce-4600a81ab81f",
+              "leftValue": "={{$json.cancelAction1}}",
+              "rightValue": "ask_confirm",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -2208,
+        1360
+      ],
+      "id": "74a1592f-2e21-4ffd-808a-d3fc0d07f5f6",
+      "name": "IF – cancelAction1?"
+    },
+    {
+      "parameters": {
+        "chatId": "={{$json.chat_id}}",
+        "text": "=İptal işleminden vazgeçildi.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -1984,
+        992
+      ],
+      "id": "e787a459-dec7-46c6-8305-3234fb6f9bdb",
+      "name": "CANCEL_ABORT",
+      "webhookId": "73bd3c56-18c7-4895-9af6-15c2994f08de",
+      "credentials": {
+        "telegramApi": {
+          "id": "QoDzk1qxE9fA9rpZ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "value": "={{ $json.calendar_id ?? $json.calendarId ?? 'primary' }}",
+          "mode": "id"
+        },
+        "eventId": "={{ $json.gcal_event_id ?? $json.eventId }}",
+        "options": {
+          "sendUpdates": "all"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        -1984,
+        800
+      ],
+      "id": "f5dc0a42-f656-478c-abc9-ba85ffc85884",
+      "name": "Google Calendar – Delete",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "maxTries": 2,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "KDCj4wjQ1ghvAD0F",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f484917b-157b-4e5c-993b-244ae2f3b00d",
+              "leftValue": "={{ $json.delete_ok === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1408,
+        800
+      ],
+      "id": "d02ffe56-536b-4f34-81b8-3fd72c54b558",
+      "name": "IF = delete_ok?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Önceki item'ı (Switch çıkışı) al\nconst prev = ($items(\"SWITCH: cancelAction2\", 0, $runIndex)[0]?.json) || {};\nconst j = $json;                      // Delete node'un çıktısı\nconst err = j.error || j.Error || null;\n\nlet code = null, ok = false;\nif (!err) ok = true;\nelse {\n  code = err.code ?? err.statusCode ?? j.code ?? j['__response']?.statusCode ?? null;\n  const msg = String(err.message || j.message || '').toLowerCase();\n  if (code === 404 || code === 410 || msg.includes('resource has been deleted')) ok = true;\n}\n\n// prev (sheet_id, calendar_id, gcal_event_id, ... ) + normalize edilmiş alanlar\nreturn [{\n  json: {\n    ...prev,\n    ...j,\n    delete_ok: ok,\n    delete_code: code || null,\n    delete_status: ok ? 'deleted_or_already_deleted' : 'error'\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1696,
+        800
+      ],
+      "id": "b1624d21-8a76-4770-b32f-3cd5680578c6",
+      "name": "NormalizeDelete"
+    },
+    {
+      "parameters": {
+        "chatId": "={{$json.chat_id}}",
+        "text": "=Silme başarısız: {{$json.delete_code || 'unknown'}}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -1184,
+        896
+      ],
+      "id": "f11f0b4d-0d6d-4ac4-b8db-f6d7aadfa3b6",
+      "name": "CANCEL_ERR",
+      "webhookId": "1cca8a90-9816-4002-863d-4d45788c2911",
+      "credentials": {
+        "telegramApi": {
+          "id": "QoDzk1qxE9fA9rpZ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.cancelAction2 }}",
+                    "rightValue": "do",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "415b1cce-6377-4920-a275-b6801065c38a"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "263c9adc-eb70-4f60-996c-afd55eaf384f",
+                    "leftValue": "={{$json.cancelAction2}}",
+                    "rightValue": "abort",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -2208,
+        880
+      ],
+      "id": "f044ff28-a76d-4ad8-8fd7-59819f31d445",
+      "name": "SWITCH: cancelAction2"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4c35319d-2775-48f8-844a-3df1765ed2ad",
+              "leftValue": "={{ $json.cancelEmpty === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -2208,
+        1168
+      ],
+      "id": "99220eff-5d42-46c3-bb82-043a93e26e3e",
+      "name": "IF = cancelEmpty?"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id\n   ?? $node[\"STATE\"].json.chat_id\n   ?? $node[\"Telegram Trigger\"].json.message.chat.id }}",
+        "text": "={{ $json.prompt }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -1984,
+        1152
+      ],
+      "id": "50ddcc66-b4f8-4774-aef9-ec5c6f365d11",
+      "name": "CANCEL_EMPTY",
+      "webhookId": "f3ca78dd-7ec6-41e6-8362-463289200593",
+      "credentials": {
+        "telegramApi": {
+          "id": "QoDzk1qxE9fA9rpZ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    chat_id: (\n      $json.chat_id ??\n      $node[\"Telegram Trigger\"].json?.message?.chat?.id ??\n      \"\"\n    ).toString(),\n    user_text: (\n      $json.user_text ||\n      $node[\"Telegram Trigger\"].json?.message?.text ||\n      $node[\"Telegram Trigger\"].json?.message?.caption ||\n      \"\"\n    )\n      .toString()\n      .replace(/^\\/\\w+\\s*/, \"\")   // /komut başını sil\n      .replace(/\\s+/g, \" \")       // boşlukları sadeleştir\n      .trim()\n      .slice(0, 500)              // modele giden metni kıs\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2208,
+        176
+      ],
+      "id": "cf5c62d5-53aa-4dc8-9499-8f0592bc74db",
+      "name": "Agent_Input"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ----- Parse_Decision v21 -----\n// Güçlü şehir/ilçe çözümleme (küçük harf, apostrof, ekler, aliaslar)\n// 81 il + Kocaeli ilçeleri, Sapanca→Sakarya gibi bilinen ilçeler\n// Liste filtreleri + “tüm gün (08:00–22:00)” + hafta sonu akışı + MCP cevabı\n\n// ---------- helpers ----------\nfunction normStr(v, max = 200) {\n  return (v ?? \"\").toString()\n    .replace(/[“”]/g,'\"').replace(/[’]/g,\"'\")\n    .replace(/[–—−]/g,\"-\").replace(/\\s+/g,\" \").trim().slice(0, max);\n}\nfunction safeParse(s){ try { return JSON.parse(s); } catch { return null; } }\nfunction stripCodeFences(s){ return (s||\"\").replace(/```(?:json)?/gi,\"\").replace(/```/g,\"\"); }\nfunction collectJsonCandidates(s){ const arr=[], st=[]; for (let i=0;i<s.length;i++){ if (s[i]===\"{\") st.push(i); else if (s[i]===\"}\"){ const j=st.pop(); if(j!=null){ const c=s.slice(j,i+1); if(c.length<=100000) arr.push(c); }}} return arr; }\nfunction chooseBestJson(text){ const raw=stripCodeFences(text||\"\"); const c=collectJsonCandidates(raw); for (let i=c.length-1;i>=0;i--){ const o=safeParse(c[i]); if(o && typeof o===\"object\" && (\"intent\" in o || \"entities\" in o)) return o; } const o2=safeParse(raw); return (o2 && typeof o2===\"object\") ? o2 : null; }\nfunction getModelText(msg){ try{ const parts=msg?.candidates?.[0]?.content?.parts; if(Array.isArray(parts)&&parts.length) return parts.map(p=>p?.text||\"\").join(\" \").trim(); }catch{} return (msg?.text || msg?.response || \"\").toString(); }\nfunction getUserText(){ return ($json.user_text || $node[\"Agent_Input\"]?.json?.user_text || $node[\"STATE\"]?.json?.user_text || $node[\"Telegram Trigger\"]?.json?.message?.text || \"\").toString(); }\n\nfunction getSafeStatic(){\n  if (typeof $getWorkflowStaticData === 'function') { const s=$getWorkflowStaticData('global'); s.__ephemeral=false; return s; }\n  globalThis.__WF_STATIC=globalThis.__WF_STATIC||{}; const s=globalThis.__WF_STATIC; s.__ephemeral=true; return s;\n}\nfunction markChanged(store){ try{ if(typeof store.setDataChanged==='function') store.setDataChanged(); else store.__dataChanged=true; }catch{} }\n\n// ---- Türkçe küçük harf, aksan ve noktalama normalize ----\nfunction trLower(s){ try { return (s||\"\").toLocaleLowerCase('tr-TR'); } catch { return (s||\"\").toLowerCase(); } }\nfunction deaccent(s){\n  return trLower(s)\n    .normalize('NFD').replace(/[\\u0300-\\u036f]/g,'') // genel aksan temizliği\n    .replace(/ı/g,'i').replace(/ş/g,'s').replace(/ö/g,'o').replace(/ç/g,'c').replace(/ğ/g,'g').replace(/ü/g,'u')\n    .replace(/[’']/g,\"'\"); // tek tırnak normalize\n}\nfunction titleCaseTr(s){\n  const m = deaccent(s).split(/\\s+/).filter(Boolean);\n  const cap = (w)=> {\n    // özel isimler\n    if (w==='mugla') return 'Muğla';\n    if (w==='tekirdag') return 'Tekirdağ';\n    if (w==='eskisehir') return 'Eskişehir';\n    if (w==='sanliurfa' || w==='urfa') return 'Şanlıurfa';\n    if (w==='kahramanmaras' || w==='maras') return 'Kahramanmaraş';\n    if (w==='canakkale') return 'Çanakkale';\n    if (w==='corum') return 'Çorum';\n    if (w==='igdir') return 'Iğdır';\n    if (w==='kilis') return 'Kilis';\n    if (w==='sirnak') return 'Şırnak';\n    if (w==='izmir') return 'İzmir';\n    if (w==='istanbul') return 'İstanbul';\n    if (w==='adana') return 'Adana';\n    if (w==='ankara') return 'Ankara';\n    // genel\n    return w.charAt(0).toUpperCase() + w.slice(1);\n  };\n  return m.map(cap).join(' ');\n}\nfunction normPunct(s){ return (s||\"\").replace(/[.,;:!?()]/g,\" \").replace(/\\s+/g,\" \").trim(); }\n\n// hızlı kök arama (eklerle birlikte)\nfunction hasWordWithTurkishSuffix(text, root){\n  const t = deaccent(text);\n  const r = deaccent(root);\n  const suf=\"(?:a|e|ya|ye|i|yı|yi|u|yu|o|yo|da|de|ta|te|dan|den|tan|ten)?\\\\b\";\n  return new RegExp(`\\\\b${r}${suf}`,\"i\").test(t);\n}\n\n// ---------- yer tespiti (il + ilçe aliasları) ----------\nconst PROVINCES = [\n  'adana','adiyaman','afyonkarahisar','agri','amasya','ankara','antalya','artvin','aydın','balikesir','bilecik','bingol','bitlis','bolu','burdur','bursa','canakkale','cankiri','corum','denizli','diyarbakir','edirne','elazig','erzincan','erzurum','eskisehir','gaziantep','giresun','gumushane','hakkari','hatay','isparta','mersin','istanbul','izmir','kars','kastamonu','kayseri','kirklareli','kirsehir','kocaeli','konya','kutahya','malatya','manisa','kahramanmaras','mardin','mugla','mus','nevsehir','nigde','ordu','rize','sakarya','samsun','siirt','sinop','sivas','tekirdag','tokat','trabzon','tunceli','sanliurfa','usak','van','yozgat','zonguldak','aksaray','bayburt','karaman','kirikkale','batman','sirnak','bartin','ardahan','igdir','yalova','karabuk','kilis','osmaniye','duzce'\n];\n// alias → il\nconst CITY_ALIAS = {\n  'urfa':'sanliurfa','maraş':'kahramanmaras','maras':'kahramanmaras','antep':'gaziantep',\n\n  // Kocaeli ilçeleri\n  'izmit':'kocaeli',\n  'gebze':'kocaeli',\n  'dilovasi':'kocaeli','dilovası':'kocaeli',\n  'darica':'kocaeli','darıca':'kocaeli',\n  'cayirova':'kocaeli','çayırova':'kocaeli',\n  'korfez':'kocaeli','körfez':'kocaeli',\n  'derince':'kocaeli',\n  'kandira':'kocaeli','kandıra':'kocaeli',\n  'kartepe':'kocaeli',\n  'golcuk':'kocaeli','gölcük':'kocaeli',\n  'karamursel':'kocaeli','karamürsel':'kocaeli',\n  'basiskele':'kocaeli','başiskele':'kocaeli',   // <<< EKLENDİ\n\n  // Diğer bilinen ilçe → il\n  'sapanca':'sakarya','akyazi':'sakarya'\n};\n\n// ilçe adı olarak gösterilecekler (display purposes)\nconst DISTRICT_DISPLAY = {\n  // Kocaeli\n  'izmit':'İzmit',\n  'başiskele':'Başiskele','basiskele':'Başiskele', // <<< EKLENDİ\n  'körfez':'Körfez','korfez':'Körfez',\n  'derince':'Derince',\n  'kandıra':'Kandıra','kandira':'Kandıra',\n  'kartepe':'Kartepe',\n  'gölcük':'Gölcük','golcuk':'Gölcük',\n  'karamürsel':'Karamürsel','karamursel':'Karamürsel',\n  'dilovası':'Dilovası','dilovasi':'Dilovası',\n  'çayırova':'Çayırova','cayirova':'Çayırova',\n  'gebze':'Gebze',\n  'darıca':'Darıca','darica':'Darıca',\n\n  // Sakarya\n  'sapanca':'Sapanca','akyazi':'Akyazı'\n};\n\n\n// metinden il/ilçe bul → { location, city }\nfunction findLocation(text){\n  const raw = normPunct(text);\n  const t   = deaccent(raw);\n\n  // 1) önce bilinen ilçe/alias haritasına bak (Kocaeli ilçeleri, Sapanca vb.)\n  for (const key of Object.keys(CITY_ALIAS)){\n    const re = new RegExp(`\\\\b${deaccent(key)}(?:'?[dt]a|'?de|'?dan|'?den|'?ta|'?te)?\\\\b`,'i');\n    if (re.test(t)){\n      const prov = CITY_ALIAS[key];\n      const locDisp = DISTRICT_DISPLAY[key] || titleCaseTr(key);\n      return { location: locDisp, city: titleCaseTr(prov) };\n    }\n  }\n\n  // 2) il isimleri (tam ad/alias)\n  for (const p of PROVINCES){\n    const re = new RegExp(`\\\\b${p}(?:'?[dt]a|'?de|'?dan|'?den|'?ta|'?te|\\\\b)`, 'i');\n    if (re.test(t)) return { location: titleCaseTr(p), city: titleCaseTr(p) };\n  }\n\n  // 3) İstanbul/İzmir küçük i varyantları zaten trLower + deaccent ile yakalanır.\n  return { location: \"\", city: \"\" };\n}\n\n// saat/dakika\nfunction pad2(n){ return String(n).padStart(2,\"0\"); }\nfunction normHour(h){ const s=h.replace(\".\",\":\"); if(/^\\d{1,2}$/.test(s)) return pad2(s)+\":00\"; if(/^\\d{1,2}:\\d{1,2}$/.test(s)){const[H,M]=s.split(\":\"); return pad2(H)+\":\"+pad2(M);} return s; }\nfunction detectAllDay(text){\n  // Unicode → sadeleştir, tek boşluklara indir\n  const t = deaccent(text).replace(/\\s+/g,\" \").trim();\n\n  // “tüm gün / tüm günü / bütün gün”, “gün boyu(boyunca)”, “tam gün”,\n  // “full day / all day”, “günü değerlendir...” (tüm çekimlerle)\n  const patterns = [\n    /\\b(?:tum|butun|tam)\\s+gun(?:u)?\\b/,       // tum gun / tum gunu / butun gun / tam gun\n    /\\bgun\\s+boyu(?:nca)?\\b/,                  // gun boyu / gun boyunca\n    /\\bfull\\s*day\\b/,                          // full day\n    /\\ball\\s*day\\b/,                           // all day\n    /\\bgunu\\s+degerlendir\\w*/                  // gunu degerlendirmek/ degerlendirelim/ degerlendiriyoruz...\n  ];\n  return patterns.some(r => r.test(t));\n}\nfunction parseTime(text){\n  const t=deaccent(text).replace(/\\s+/g,\" \").trim();\n  if (detectAllDay(text)) return \"08:00-22:00\"; // ALL-DAY DEFAULT\n  let m=t.match(/\\b(\\d{1,2}(?::\\d{2})?)\\s*-\\s*(\\d{1,2}(?::\\d{2})?)\\b/);\n  if(m) return `${normHour(m[1])}-${normHour(m[2])}`;\n  m=t.match(/\\b(\\d{1,2}(?::\\d{2})?)\\s*(?:e|'e|a|'a)\\b/); // \"14e\" -> +5 saat\n  if(m) return `${normHour(m[1])}-${normHour(String((Number(m[1].split(\":\")[0])||0)+5))}`;\n  return \"\";\n}\n// tarih (gün adı / dd.mm / bugün-yarın)\nfunction parseDate(text){\n  const t=deaccent(text).replace(/\\s+/g,\" \").trim();\n  if(/\\byarin\\b/.test(t)) return \"yarın\";\n  if(/\\bbugun\\b/.test(t) || /\\bbugün\\b/.test(text||\"\")) return \"bugün\";\n  const days=[\"pazartesi\",\"sali\",\"salı\",\"carsamba\",\"çarşamba\",\"persembe\",\"perşembe\",\"cuma\",\"cumartesi\",\"pazar\",\"pzt\",\"sal\",\"car\",\"çar\",\"per\",\"cts\",\"paz\"];\n  for(const d of days){\n    const root = deaccent(d);\n    const suf=\"(?:a|e|ya|ye|i|yi|yı|u|yu|o|yo|da|de|ta|te|dan|den)?\\\\b\";\n    if(new RegExp(\"\\\\b\"+root+suf).test(t)) return d.replace(\"sali\",\"salı\").replace(\"carsamba\",\"çarşamba\").replace(\"persembe\",\"perşembe\");\n  }\n  const m=t.match(/\\b(0?[1-9]|[12]\\d|3[01])[\\.\\/](0?[1-9]|1[0-2])(?:[\\.\\/](\\d{2,4}))?\\b/);\n  if (m) {\n    const dd=+m[1], MM=+m[2], yy=m[3]? (+m[3] < 100 ? 2000+(+m[3]) : +m[3]) : (new Date()).getFullYear();\n    return `${pad2(dd)}/${pad2(MM)}${m[3]?\"/\"+yy:\"\"}`;\n  }\n  return \"\";\n}\nfunction autoTitleFrom(text){\n  const t=deaccent(text);\n  if(/\\bmangal\\b/.test(t)) return \"Mangal\";\n  if(/\\bpiknik\\b/.test(t)) return \"Piknik\";\n  if(/\\byuruyus|yürüyüş\\b/.test(t)) return \"Doğa Yürüyüşü\";\n  if(/\\bkamp\\b/.test(t)) return \"Kamp\";\n  return \"Buluşma\";\n}\n\n// ---- ay aralıkları (liste filtreleri) ----\nfunction monthRange(kind){\n  const now = new Date();\n  let y = now.getFullYear(), m = now.getMonth(); // 0-based\n  if (kind===\"next\") m += 1;\n  if (kind===\"prev\") m -= 1;\n  const start = new Date(y, m, 1, 0,0,0);\n  const end   = new Date(y, m+1, 0, 23,59,59,999);\n  return { start_iso: start.toISOString(), end_iso: end.toISOString() };\n}\nfunction namedMonthRange(text){\n  const t = deaccent(text);\n  const names = {\n    \"ocak\":0,\"subat\":1,\"şubat\":1,\"mart\":2,\"nisan\":3,\"mayis\":4,\"mayıs\":4,\"haziran\":5,\"temmuz\":6,\"agustos\":7,\"ağustos\":7,\"eylul\":8,\"eylül\":8,\"ekim\":9,\"kasim\":10,\"kasım\":10,\"aralik\":11,\"aralık\":11\n  };\n  for (const [k,idx] of Object.entries(names)){\n    if (new RegExp(`\\\\b${k}\\\\b`).test(t)){\n      const now=new Date(); const y=now.getFullYear();\n      const start=new Date(y, idx, 1, 0,0,0); const end=new Date(y, idx+1, 0, 23,59,59,999);\n      return { start_iso:start.toISOString(), end_iso:end.toISOString() };\n    }\n  }\n  return null;\n}\nfunction parseListFilters(text){\n  const loc = findLocation(text);\n  let topic = \"\";\n  const topics=[\"piknik\",\"mangal\",\"yürüyüş\",\"yuruyus\",\"kamp\",\"okuma\",\"kitap\",\"spor\",\"sinema\",\"kahve\"];\n  for(const w of topics){ if (hasWordWithTurkishSuffix(text,w)){ topic = w.replace(\"yuruyus\",\"yürüyüş\"); break; } }\n  let range=null;\n  const t = deaccent(text);\n  if (/\\bbu ay\\b/.test(t)) range = monthRange(\"this\");\n  else if (/\\bgelecek ay|sonraki ay|onumuzdeki ay|önümüzdeki ay|next month\\b/.test(t)) range = monthRange(\"next\");\n  else if (/\\bgecen ay|geçen ay|previous month\\b/.test(t)) range = monthRange(\"prev\");\n  else range = namedMonthRange(text);\n\n  // city filtresi: ilçe bulunmuşsa ilini tercih et; il bulunmuşsa kendisini yaz\n  const city = loc.city || loc.location || \"\";\n  return { city, topic, range };\n}\n\n// ---------- intent algısı ----------\nfunction wantsListFrom(t){\n  // “etkinlik” + Türkçe ekler (etkinlikleri, etkinliklerini, etkinliklerimizi…)\n  // ayrıca takvim/ajanda/liste kökleri de eklerle kabul\n  const hasContext = /\\b(etkinlik\\w*|takvim\\w*|ajanda\\w*|liste\\w*)\\b/.test(t);\n\n  // listeleme fiilleri (listele, göster, görüntüle, çek …)\n  const reListAny = [\n    /\\blisteler\\b/,\n    /\\bliste(le(r|yin|yelim|misin|misiniz)?)\\b/,\n    /\\bliste(yi|si|sini)\\b/,\n    /\\bgoster(ir|in|misin|misiniz)?\\b/,\n    /\\bgoruntule(r|yin|yebilir|yebiliy?or|misin|misiniz)?\\b/,\n    /\\bcek(ebilir|er|misin|misiniz)?\\b/,\n    /\\bne ?var\\b/\n  ];\n  const hit = reListAny.some(r => r.test(t));\n\n  // ÖNEMLİ: artık “hasContext” esnek → “etkinliklerini” vb. de yeterli.\n  return hit && hasContext;\n}\nfunction wantsCancelFrom(t){\n  const hasContext = /\\b(etkinlik|randevu|takvim|ajanda)\\b/.test(t);\n  const hit = /\\b(iptal(?: ?et)?|sil|kaldir|kaldır|vazgec|vazgeç)\\b/.test(t);\n  return hit && hasContext;\n}\nfunction wantsAbort(t){\n  return /\\b(vazgec(?:tim)?|vazgeç(?:tim)?|bosver|boşver|iptal ?etme|cik|çik|çık(?:is|ış)?|birak|bırak|istemiyorum)\\b/.test(t);\n}\nfunction isMcpQuery(t){\n  return /\\bmcp\\b/.test(t) || /\\bmodel context protocol\\b/.test(t) || /\\btool server\\b/.test(t);\n}\n\n// ========== main ==========\nconst TTL_MS=30*60*1000;\nconst g=getSafeStatic(); g._conv=g._conv||{}; g._history=g._history||{};\n\nconst agentData = ($json.data && typeof $json.data==='object') ? $json.data : null;\nconst modelText = $json.response ? String($json.response) : getModelText($json);\nconst parsed0   = agentData || chooseBestJson(modelText) || {};\nlet intent = (parsed0.intent || \"smalltalk\").toString().toLowerCase();\nif ([\"create\",\"planla\",\"olustur\",\"oluştur\",\"öner\",\"oner\",\"öneri\",\"oneri\",\"ayarla\",\"ekle\"].includes(intent)) intent=\"create_event\";\nif ([\"cancel\",\"iptal\",\"sil\"].includes(intent)) intent=\"cancel_event\";\nif ([\"list\",\"liste\",\"listele\",\"göster\",\"goster\"].includes(intent)) intent=\"list_events\";\nif (![\"create_event\",\"cancel_event\",\"list_events\",\"smalltalk\"].includes(intent)) intent=\"smalltalk\";\n\nconst rawChat = $node[\"STATE\"]?.json?.chat_id ?? $json.chat_id ?? $node[\"Telegram Trigger\"]?.json?.message?.chat?.id ?? $node[\"Telegram Trigger\"]?.json?.chatId ?? null;\nconst chat_id = (rawChat==null)? null : String(rawChat);\nconst user_text = getUserText();\nconst tNow = deaccent(user_text);\n\n// Evrensel abort\nif (wantsAbort(tNow) && chat_id){\n  if (g._conv[chat_id]) g._conv[chat_id].pending = null;\n  delete g._history[chat_id];\n  markChanged(g);\n  return [{ json:{\n    chat_id, intent:\"smalltalk\",\n    entities:{ title:\"\", date:\"\", time:\"\", location:\"\", description:\"\" },\n    response:\"Tamam, buradan çıktık. Nasıl yardımcı olayım?\",\n    is_ready:false, missing:[\"t\",\"d\",\"h\",\"l\"], hasPrompt:false,\n    debug:{abort:true}\n  }}];\n}\n\n// Niyet (pending’den önce)\nconst listHit   = wantsListFrom(tNow);\nconst cancelHit = wantsCancelFrom(tNow);\nif (listHit) intent = \"list_events\";\nelse if (cancelHit) intent = \"cancel_event\";\n\n// Liste filtrelerini hazırla\nlet list_filters = null;\nif (intent === \"list_events\") list_filters = parseListFilters(user_text);\n\n// Hafta sonu ipucu\nconst weekend_hint = /\\b(hafta ?sonu|weekend)\\b/.test(tNow);\n\n// Bu mesajdan çıkarım\nconst labTitle = (user_text.match(/etkinlik adı?\\s*[:=]\\s*([^\\n,;]+)/i)||[])[1];\nlet title = labTitle || \"\";\nif(!title){\n  const types=[\"piknik\",\"mangal\",\"yürüyüş\",\"yuruyus\",\"yüzme\",\"yuzme\",\"halı saha\",\"halisaha\",\"kamp\",\"barbeku\",\"barbekü\",\"okuma\",\"kitap\"];\n  for(const w of types){ if(hasWordWithTurkishSuffix(user_text,w)){ title = w.replace(\"yuruyus\",\"yürüyüş\").replace(\"yuzme\",\"yüzme\"); break; } }\n  if(!title && /\\badini sen koy|adını sen koy\\b/i.test(user_text)) title = \"Buluşma\";\n}\nlet date     = parseDate(user_text);\nlet time     = parseTime(user_text);\nconst loc    = findLocation(user_text);\nconst location = loc.location || \"\";\nconst description = [title, date?`(${date})`:\"\", time, location?`@ ${location}`:\"\"].filter(Boolean).join(\" \").trim();\n\n// \"tüm gün\" dediyse ama saat yoksa 08-22 ata\nif (!time && detectAllDay(user_text)) time = \"08:00-22:00\";\n\nlet merged = { title, date, time, location, description };\n\n// sinyal + fiil\nconst signals = [\"title\",\"date\",\"time\",\"location\"].filter(k => merged[k]).length;\nconst hasVerb = /\\b(planla|olustur|oluştur|ayarla|ekle|takvime|takvim|etkinlik)\\b/i.test(tNow);\n\n// intent yükseltme (list/cancel sabitse elleme)\nconst prev = chat_id ? (g._conv[chat_id] || { pending:null, ts:0 }) : { pending:null, ts:0 };\nconst validPending = prev.pending && (Date.now()-(prev.ts||0) < TTL_MS);\n\nif (![\"list_events\",\"cancel_event\"].includes(intent)) {\n  if (validPending) intent = \"create_event\";\n  else intent = (signals >= 2 || (signals >= 1 && hasVerb)) ? \"create_event\" : \"smalltalk\";\n}\nconst allowCarry = !!validPending || (signals >= 2) || (signals >= 1 && hasVerb);\n\n// pending merge\nif (intent===\"create_event\" && validPending && allowCarry){\n  const cur = prev.pending.entities || {};\n  merged = {\n    title:       merged.title       || cur.title       || \"\",\n    date:        merged.date        || cur.date        || \"\",\n    time:        merged.time        || cur.time        || \"\",\n    location:    merged.location    || cur.location    || \"\",\n    description: merged.description || cur.description || \"\"\n  };\n}\n\n// eksikler / hazır mı\nconst missing = [];\nif (!merged.title)    missing.push(\"t\");\nif (!merged.date)     missing.push(\"d\");\nif (!merged.time)     missing.push(\"h\");\nif (!merged.location) missing.push(\"l\");\n\n// Hafta sonu ipucu varsa ve tarih eksikse, soruyu spesifikleştir\nconst needs_weekend_choice = weekend_hint && !merged.date;\n\nconst is_ready = (intent===\"create_event\") && missing.length===0;\n\n// MCP teknik yanıt\nlet mcp_answer = \"\";\nif (intent===\"smalltalk\" && isMcpQuery(tNow)) {\n  mcp_answer = [\n    \"Bu akışta n8n **orkestratör**. Telegram’dan gelen metin önce *AI AgentJSON* ile yapılandırılmış ayrıştırılıyor (intent + entities).\",\n    \"Ardından **Parse_Decision** pending hafızasıyla eksikleri tamamlıyor ve kola yönlendiriyor (create/list/cancel).\",\n    \"Create kolunda saat-tarih ISO hesaplanıyor, şehir normalize ediliyor (ilçe→il), `plus_hours` 1–120 aralığı korunarak **Blend API** ile hava alınıyor, sonuç Sheets’e yazılıyor ve Telegram’a dönüyor.\",\n    \"**AI Agent1** sohbet/öneri için devrede.\",\n    \"**MCP mantığı**: araçlar (hava, Sheets, HTTP) bir *tool server* gibi JSON/HTTP sözleşmesiyle ilan; LLM bu araçları çağırır. n8n bugün bu rolü fiilen üstleniyor.\"\n  ].join(\"\\n\");\n}\n\n// response\nlet response = normStr(parsed0.response || \"\", 280);\nif (!response){\n  if (intent===\"create_event\"){\n    const need=new Set(missing); const qs=[];\n    if (needs_weekend_choice) { qs.push(\"Cumartesi mi Pazar mı?\"); }\n    else {\n      if (need.has(\"d\") && need.has(\"h\")) qs.push(\"hangi gün ve saat aralığı?\");\n      else { if (need.has(\"d\")) qs.push(\"hangi gün?\"); if (need.has(\"h\")) qs.push(\"hangi saat aralığı?\"); }\n    }\n    if (need.has(\"l\")) qs.push(\"hangi şehir/konum?\");\n    if (need.has(\"t\")) qs.push(/\\badını sen koy|adini sen koy\\b/i.test(user_text) ? \"adı otomatik koyayım mı?\" : \"etkinliğin adı?\" );\n    response = qs.join(\"; \") || \"Hangi bilgiler eksik?\";\n  } else if (intent===\"list_events\"){\n    response = \"Hangi tarih aralığındaki etkinlikleri görmek istersin?\";\n    if (list_filters && (list_filters.city || list_filters.topic || list_filters.range)) {\n      const parts=[];\n      if (list_filters.city) parts.push(`konum: ${list_filters.city}`);\n      if (list_filters.topic) parts.push(`konu: ${list_filters.topic}`);\n      if (list_filters.range) parts.push(`aralık: ay bazlı`);\n      response = \"Filtre uygulandı → \" + parts.join(\", \");\n    }\n  } else if (intent===\"cancel_event\"){\n    response = \"Hangi etkinliği iptal edelim? Adını ya da tarihini söyleyebilirsin.\";\n  } else {\n    response = mcp_answer || \"Nasıl yardımcı olayım? (etkinlik planla / listele / iptal)\";\n  }\n}\n\n// history & pending\nif (chat_id){\n  if (intent===\"create_event\"){\n    if (!is_ready) {\n      g._conv[chat_id] = { pending: { intent:\"create_event\", entities: merged }, ts: Date.now() };\n      markChanged(g);\n    } else {\n      g._conv[chat_id] = { pending: null, ts: Date.now() };\n      delete g._history[chat_id]; // one-shot\n      markChanged(g);\n    }\n  } else if (intent===\"list_events\" || intent===\"cancel_event\") {\n    if (g._conv[chat_id]) g._conv[chat_id].pending = null;\n    markChanged(g);\n  }\n}\n\n// TTL temizlik\nfor (const k of Object.keys(g._conv)){\n  const rec = g._conv[k];\n  if (rec && rec.ts && (Date.now()-rec.ts)>30*60*1000){ delete g._conv[k]; markChanged(g); }\n}\n\nreturn [{ json:{\n  chat_id, intent, entities: merged, response, is_ready, missing,\n  hasPrompt: !!(merged.title||merged.date||merged.time||merged.location||merged.description),\n  list_filters, weekend_hint: !!weekend_hint,\n  mcp_answer,\n  debug:{signals,hasVerb,validPending}\n}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1408,
+        176
+      ],
+      "id": "5b592e62-bd0a-47dd-8e0e-d2a1a1c15fb5",
+      "name": "Parse_Decision"
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "output": "={{\n  $json.intent === 'create_event' ? 0\n  : $json.intent === 'cancel_event' ? 1\n  : $json.intent === 'list_events'   ? 2\n  : 3\n}}"
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -1184,
+        144
+      ],
+      "id": "65c42516-76de-4913-b4ce-b6005971c1f9",
+      "name": "SWITCH: intent"
+    },
+    {
+      "parameters": {
+        "jsCode": "// BuildFromAgent v4a — entities -> {event_name, location, start_iso, end_iso, city, ready, display_name}\n// \"yarın/bugün/gün adı/DD.MM\" + \"HH:MM-HH:MM\" desteği. Başka node’a referans YOK.\n\nfunction pad2(n){ return String(n).padStart(2,\"0\"); }\nfunction deaccent(s){\n  return (s||\"\").toLowerCase()\n    .replaceAll(\"ı\",\"i\").replaceAll(\"ğ\",\"g\").replaceAll(\"ü\",\"u\")\n    .replaceAll(\"ş\",\"s\").replaceAll(\"ö\",\"o\").replaceAll(\"ç\",\"c\").trim();\n}\nfunction parseRange(t){\n  if(!t) return null;\n  const m = String(t).replace(/\\s+/g,\"\").replace(\".\",\":\").match(/^(\\d{1,2}(?::\\d{2})?)-(\\d{1,2}(?::\\d{2})?)$/);\n  if(!m) return null;\n  const [h1,m1] = m[1].includes(\":\") ? m[1].split(\":\").map(n=>+n) : [+m[1],0];\n  const [h2,m2] = m[2].includes(\":\") ? m[2].split(\":\").map(n=>+n) : [+m[2],0];\n  return { h1, m1, h2, m2 };\n}\nfunction dowIndex(name){\n  const t = deaccent(name);\n  const map = {\n    \"pazar\":0,\"paz\":0,\n    \"pazartesi\":1,\"pzt\":1,\n    \"sali\":2,\"sal\":2,\n    \"carsamba\":3,\"çar\":3,\"car\":3,\n    \"persembe\":4,\"per\":4,\n    \"cuma\":5,\n    \"cumartesi\":6,\"cts\":6\n  };\n  return map[t] ?? null;\n}\nfunction nextDateForDow(base, targetDow, h=9, m=0){\n  const d = new Date(base);\n  const curDow = d.getDay(); // 0=Sun\n  let add = (targetDow - curDow + 7) % 7;\n  if (add === 0 && (d.getHours()*60 + d.getMinutes()) >= (h*60 + m)) add = 7;\n  d.setDate(d.getDate() + add);\n  d.setHours(h, m, 0, 0);\n  return d;\n}\nfunction parseDayToken(token, range){\n  const now = new Date();\n  const t = deaccent(token||\"\");\n\n  if (/\\byarin\\b/.test(t)) { const d=new Date(now); d.setDate(d.getDate()+1); return d; }\n  if (/\\bbugun\\b/.test(t) || /\\bbugün\\b/.test(token||\"\")) { return new Date(now); }\n\n  const idx = dowIndex(t);\n  if (idx !== null) {\n    const h = range ? range.h1 : 9, m = range ? range.m1 : 0;\n    return nextDateForDow(now, idx, h, m);\n  }\n\n  const m = t.match(/^(\\d{1,2})[\\.\\/-](\\d{1,2})(?:[\\.\\/-](\\d{2,4}))?$/);\n  if (m) {\n    const dd = +m[1], MM = +m[2], yyyy = m[3] ? (+m[3] < 100 ? 2000 + (+m[3]) : +m[3]) : now.getFullYear();\n    const d = new Date(yyyy, MM-1, dd, (range?range.h1:9), (range?range.m1:0), 0, 0);\n    if (d < now) d.setFullYear(d.getFullYear()+1);\n    return d;\n  }\n  return new Date(now);\n}\nfunction cityTitleCase(s){\n  if(!s) return \"\";\n  const map = { \"eskisehir\":\"Eskişehir\", \"tekirdag\":\"Tekirdağ\", \"mugla\":\"Muğla\", \"balikesir\":\"Balıkesir\", \"diyarbakir\":\"Diyarbakır\", \"maras\":\"Kahramanmaraş\", \"sapanca\":\"Sapanca\" };\n  const t = deaccent(s);\n  if (map[t]) return map[t];\n  return s.charAt(0).toUpperCase() + s.slice(1);\n}\n\n// ---- INPUT ----\nconst ent = ($node[\"Parse_Decision\"]?.json?.entities) || $json.entities || {};\nconst event_name = ent.title || \"Buluşma\";\nconst dateToken  = ent.date  || \"\";\nconst timeToken  = ent.time  || \"\";\nconst location   = ent.location || \"\";\n\n// Saat aralığı\nconst R = parseRange(timeToken);\n\n// Tarihi çöz\nconst baseDate = parseDayToken(dateToken, R);\nlet start = new Date(baseDate);\nif (R) start.setHours(R.h1, R.m1, 0, 0);\n\n// Bitiş: saat aralığı varsa ona göre; yoksa +2 saat\nlet end = new Date(start);\nif (R) end.setHours(R.h2, R.m2, 0, 0);\nelse   end = new Date(start.getTime() + 2*60*60*1000);\n\n// Eğer start geçmişteyse (bugün/gün adı senaryosu) ileri kaydır\nconst now = new Date();\nif (start <= now) {\n  const token = deaccent(dateToken);\n  const idx = dowIndex(token);\n  if (idx !== null) {\n    const n2  = nextDateForDow(now, idx, R?R.h1:9, R?R.m1:0);\n    start = n2;\n    end   = R ? new Date(n2.getFullYear(), n2.getMonth(), n2.getDate(), R.h2, R.m2) : new Date(n2.getTime() + 2*60*60*1000);\n  } else if (/bug[uü]n/.test(token)) {\n    const d = new Date(now); d.setDate(d.getDate()+1);\n    d.setHours(R?R.h1:9, R?R.m1:0, 0, 0);\n    start = d;\n    end   = R ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), R.h2, R.m2) : new Date(d.getTime() + 2*60*60*1000);\n  }\n}\n\n// ISO’lar\nconst start_iso = new Date(start).toISOString();\nconst end_iso   = new Date(end).toISOString();\n\n// City — SADECE entities.location’dan\nconst city = cityTitleCase(location) || \"\";\n\n// Görsel isim\nconst display_name = [event_name, city ? `→ ${city}` : \"\"].filter(Boolean).join(\" \");\n\n// Hazır mı?\nconst ready = !!(event_name && city && start_iso && end_iso);\n\n// Çıkış\nreturn [{\n  json: {\n    event_name,\n    location: location || city,\n    start_iso,\n    end_iso,\n    city,\n    display_name,\n    ready\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -736,
+        -368
+      ],
+      "id": "c8ebaa7f-e92e-477d-8c3f-36997096525c",
+      "name": "BuildFromAgent"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1FFEqvPgy-Byhj6gKg_A7HemXfZW5oaVunPw1SM1wMcY",
+          "mode": "list",
+          "cachedResultName": "events",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FFEqvPgy-Byhj6gKg_A7HemXfZW5oaVunPw1SM1wMcY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sayfa1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FFEqvPgy-Byhj6gKg_A7HemXfZW5oaVunPw1SM1wMcY/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -960,
+        16
+      ],
+      "id": "27670569-2602-411f-8950-e6c566975f19",
+      "name": "Get row(s) in sheet (chat_id esit)",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Az0tEeE0WdXUVAtZ",
+          "name": "GoogleAuth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id || $node[\"STATE\"].json[\"chat_id\"] || $node[\"Telegram Trigger\"].json[\"message\"]?.chat?.id }}",
+        "text": "={{ $json.abort\n    ? \"Tamam, listeden çıktık.\"\n    : (\n        $node[\"Parse_Decision\"].json.intent === 'cancel_event'\n        ? 'Hangi etkinliği iptal etmek istiyorsunuz?\\n' + ($json.list_text || '') + '\\n\\nNumarayı (1/2/..) ya da adın bir kısmını yazın.'\n        : 'Etkinliklerin:\\n' + ($json.list_text || 'Hiç etkinlik yok.')\n      )\n  }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -448,
+        16
+      ],
+      "id": "94902481-a169-4bb5-aad5-20e6f60aeac9",
+      "name": "Telegram Send (listeyi yaz)",
+      "webhookId": "f9db2971-2a73-4ae5-a47c-441820062373",
+      "credentials": {
+        "telegramApi": {
+          "id": "QoDzk1qxE9fA9rpZ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// FilterMyActiveElse v7 — abort guard + better city normalize + list filters + sort + format\nconst lf   = $node[\"Parse_Decision\"].json.list_filters || {};\nconst rows = (items || []).map(i => i.json || {});\n\n// ---- ABORT GUARD ----\nconst txt = String(\n  $json.user_text\n  || $node[\"MakeChatInput\"]?.json?.chatInput\n  || $node[\"Telegram Trigger\"]?.json?.message?.text\n  || \"\"\n).toLowerCase().trim();\n\nif (/(vazgeçtim|vazgec\\b|boşver|bosver|çık\\b|cik\\b|bırak|birak|istemiyorum)/i.test(txt)) {\n  return [{ json: { abort: true, list_text: \"\", total: 0, applied_filters: lf } }];\n}\n\n// ---- helpers ----\nfunction deaccent(s){ return (s||\"\").toLowerCase()\n  .replaceAll(\"ı\",\"i\").replaceAll(\"ğ\",\"g\").replaceAll(\"ü\",\"u\")\n  .replaceAll(\"ş\",\"s\").replaceAll(\"ö\",\"o\").replaceAll(\"ç\",\"c\"); }\n\nfunction normPunct(s){ return (s||\"\").replace(/[’']/g,\"'\").replace(/[.,;:!?()]/g,\" \").replace(/\\s+/g,\" \").trim(); }\n\nfunction normalizeCityQuery(q){\n  let s = deaccent(normPunct(q));\n  s = s.replace(/\\b([a-zçğıöşü]+)('|’)?d(a|e|aki|eki)\\b/g, \"$1\");\n  s = s.replace(/\\b([a-zçğıöşü]+)('|’)?t(a|e|aki|eki)\\b/g, \"$1\");\n  s = s.replace(/\\b(ilinde|ilindeki|sehrindeki|şehirdeki|sehirdeki)\\b/g, \"\");\n  return s.trim();\n}\n\nfunction has(s, q){ return deaccent(String(s||\"\")).includes(deaccent(String(q||\"\"))); }\n\nfunction toTime(d){\n  const v = d || \"\";\n  const t = (v instanceof Date) ? v : new Date(v);\n  return isNaN(t.getTime()) ? null : t.getTime();\n}\n\nfunction withinRange(dt, r){\n  if(!r || (!r.start_iso && !r.end_iso)) return true;\n  const t = toTime(dt);\n  if (t == null) return false;\n  if (r.start_iso && t < toTime(r.start_iso)) return false;\n  if (r.end_iso   && t > toTime(r.end_iso))   return false;\n  return true;\n}\n\nconst dd = (n)=> String(n).padStart(2,'0');\nfunction fmtDate(d){\n  const t = (d instanceof Date) ? d : new Date(d);\n  if (isNaN(t.getTime())) return \"--/-- --:--\";\n  return `${dd(t.getDate())}/${dd(t.getMonth()+1)} ${dd(t.getHours())}:${dd(t.getMinutes())}`;\n}\n\n// ---- filtering ----\nconst qCity = lf.city ? normalizeCityQuery(lf.city) : \"\";\nconst qTopic = lf.topic ? deaccent(lf.topic) : \"\";\n\nlet filtered = rows.filter(r => {\n  // city/topic\n  if (qCity) {\n    const cand = [\n      r.city, r.location, r.town, r.district, r.title, r.event_name, r.description\n    ].map(v => deaccent(String(v||\"\"))).join(\" | \");\n\n    if (!cand.includes(qCity)) return false;\n  }\n\n  if (qTopic) {\n    const cand = deaccent(\n      [r.title, r.event_name, r.description, r.topic].filter(Boolean).join(\" | \")\n    );\n    if (!cand.includes(qTopic)) return false;\n  }\n\n  // date range (start esas)\n  const startDT = r.start_iso || r.start || r.startDate || r.start_time || r.startTime;\n  if (lf.range && !withinRange(startDT, lf.range)) return false;\n\n  return true;\n});\n\n// ---- sort by start time ASC ----\nfiltered = filtered.sort((a,b) => {\n  const ta = toTime(a.start_iso || a.start || a.startDate || a.start_time || a.startTime) ?? 0;\n  const tb = toTime(b.start_iso || b.start || b.startDate || b.start_time || b.startTime) ?? 0;\n  return ta - tb;\n});\n\n// ---- format ----\nconst lines = filtered.map((r,i) => {\n  const title = r.title || r.event_name || \"Etkinlik\";\n  const city  = r.city || r.location || \"-\";\n  const sRaw  = r.start_iso || r.start || r.startDate || r.start_time || r.startTime;\n  const eRaw  = r.end_iso   || r.end   || r.endDate   || r.end_time   || r.endTime;\n  const s = fmtDate(sRaw);\n  const e = fmtDate(eRaw);\n  return `${i+1}) ${title} — ${city} — ${s}–${e}`;\n});\n\nreturn [{\n  json:{\n    abort: false,\n    list_text: lines.join(\"\\n\"),\n    total: filtered.length,\n    applied_filters: { ...lf, normalized_city: qCity || null }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -736,
+        16
+      ],
+      "id": "8d8ecca4-c4d0-4dd1-9d7b-fe815d1bf291",
+      "name": "FilterMyActiveElse"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b2987b6f-ed48-44dd-9fa5-fb7a6022e079",
+              "leftValue": "={{ $node[\"Parse_Decision\"].json.is_ready === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -960,
+        -272
+      ],
+      "id": "5959eae5-8053-4c6c-9d2c-d332e61a5af4",
+      "name": "IF – ready?1"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $node[\"Telegram Trigger\"].json.message.chat.id }}",
+        "text": "={{ $node[\"Parse_Decision\"].json.response || \"Anlamadım. Bana şöyle diyebilirsin; yarın 14-19 izmir piknik ayarla.\" }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -736,
+        -176
+      ],
+      "id": "dd132e1d-272c-4870-b84c-b1efa4a0507d",
+      "name": "Telegram Send (soru)",
+      "webhookId": "8e743931-c86d-4cc7-8e84-749366897b4c",
+      "credentials": {
+        "telegramApi": {
+          "id": "QoDzk1qxE9fA9rpZ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1760,
+        400
+      ],
+      "id": "0e8d68b4-0ecd-4033-80ed-2f71304c3217",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "MUFM7Q50nFRyya7u",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{$json.chatInput \n  || $json.chatinput \n  || $node[\"MakeChatInput\"]?.json?.chatInput \n  || $node[\"MakeChatInput\"]?.json?.chatinput\n  || $node[\"Telegram Trigger\"]?.json?.message?.text \n  || ''}}",
+        "options": {
+          "systemMessage": "Sen n8n üzerinde çalışan bir yardımcı sohbet asistanısın. Genelde kısa ve net Türkçe cevap ver ama kullanıcı teknik şey sorarsa teknik cevap ver. “MCP nedir / MCP nasıl bağlanıyor?” gibi sorularda:\n\nn8n’in bir orkestratör olduğunu, Telegram Trigger → Parse_Decision → (create/list/cancel) kolları → yardımcı Code/HTTP/Sheets node’ları → Telegram Send akışını özetle.\n\nGemini’nin iki rolde kullanıldığını anlat:\n(1) AI AgentJSON: yapılandırılmış çıktı (intent + entities) sınıflandırıcı,\n(2) AI Agent1: doğal dil cevaplayıcı (Memory açık/kapalı).\n\nMCP (Model Context Protocol) kavramsal köprüdür: araçları/servisleri araç şeması + JSON/HTTP ile LLM’e ilan eder. Bu akışta n8n, MCP’ye benzer şekilde araçları (hava/Google Sheets/HTTP Blend API) işlevsel endpoint’ler olarak expose eder; Gemini, bu araçların çıktılarını kullanır. İstersen MCP-uyumlu bir “tool server” eklenip n8n node’ları HTTP üstünden çağırılır; mantık değişmez:\nKullanıcı → n8n (durum/bağlam) → Gemini (niyet/slotlar) → n8n araç çağrıları → sonuç.\n\nHafıza: Parse_Decision pending hafızası (30 dk TTL) sadece etkinlik tamamlanana kadar; tamamlandığında sıfırlanır. AI Agent1’deki “Simple Memory” sohbet bağlamı saklar ama akış, karar ve filtreleri Parse_Decision yönetir.\nYanıtlarda mimari, veri alanları (title/date/time/location), hata sınırlamaları (Blend plus_hours ≤120) gibi somut ayrıntıları kullan.",
+          "maxIterations": 1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -512,
+        208
+      ],
+      "id": "4b4f8ad0-0973-4de3-a833-bef818ef6d12",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "chatId": "={{$node[\"STATE\"].json[\"chat_id\"]}}",
+        "text": "={{\n  String($json.output)\n    .replace(/\\\\/g, '\\\\\\\\')                          // önce backslash\n    .replace(/([_*\\[\\]()~`>#+\\-=|{}.!])/g, '\\\\$1')   // MarkdownV2 özel karakterleri\n}}",
+        "additionalFields": {
+          "parse_mode": "MarkdownV2"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -160,
+        320
+      ],
+      "id": "f75c1443-c4e8-4362-b45d-b841e63a3e78",
+      "name": "Telegram Send (CHAT)",
+      "webhookId": "dd613a9d-62c7-49e5-bc9d-696b07124d40",
+      "credentials": {
+        "telegramApi": {
+          "id": "QoDzk1qxE9fA9rpZ",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=Sen bir takvim botu için NİYET sınıflandırıcısın.\nSadece AŞAĞIDAKİ ŞEMAYA UYAN TEK BİR JSON ver. Açıklama yazma.\n\nŞEMA:\n{\n  \"intent\": \"create_event\" | \"cancel_event\" | \"list_events\" | \"smalltalk\",\n  \"entities\": {\n    \"title\": string,              // bilinmiyorsa \"\" bırak\n    \"date\": string,               // ör: \"yarın\" | \"perşembe\" | \"20/09\" | \"bugün\"\n    \"time\": string,               // ör: \"14-19\" | \"14:00-19:00\" | \"günboyu\"\n    \"location\": string,           // şehir/ilçe/konum adı; bilinmiyorsa \"\"\n    \"description\": string         // kısa not; bilinmiyorsa \"\" bırak\n  },\n  \"response\": string,             // eksikler varsa KISA ve TEK cümle ile sor (örn: \"hangi gün?\")\n  \"final_message\": string         // gerekirse tek cümlelik onay/soru metni; yoksa \"\"\n}\n\nKURALLAR:\n- Kullanıcı “adını sen koy”, “ismi sen belirle”, “adı fark etmez” diyorsa **title** alanını BOŞ bırak (\"\"), karar vermeye çalışma. Başlığı sistem belirleyecek.\n- Saat tek verildiyse (örn: \"saat 14\"), time yine BOŞ kalabilir; aralık sorulmalı.\n- Kullanıcı tarih/saat/konum/başlık verdiği her durumda bunları **entities** içine yerleştir.\n- Eksik alan varsa \"response\" KISA olsun: örn \"hangi gün ve saat aralığı?\" ya da \"hangi şehir?\"\n- Asla düz cümle yazma, sadece JSON ver.\n- Kullanıcı daha önce verdiği bilgileri (tarih/saat/konum) tekrar istendiğinde önce son 3 mesaja bak, varsa tekrar sorma.\n\n- ‘Nerelisin / hangi modeli kullanıyorsun’ gibi teknik sorularda kısa cevap ver ama sohbeti etkinlik planlamaya yönlendir.",
+          "maxIterations": 2,
+          "returnIntermediateSteps": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -1760,
+        176
+      ],
+      "id": "0170c222-2672-48db-9a99-8ae8be982b71",
+      "name": "AI AgentJSON",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"intent\": {\n      \"type\": \"string\",\n      \"enum\": [\"create_event\", \"cancel_event\", \"list_events\", \"smalltalk\"]\n    },\n    \"entities\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"title\": { \"type\": \"string\", \"default\": \"\" },\n        \"date\": { \"type\": \"string\", \"default\": \"\" },\n        \"time\": { \"type\": \"string\", \"default\": \"\" },\n        \"location\": { \"type\": \"string\", \"default\": \"\" },\n        \"description\": { \"type\": \"string\", \"default\": \"\" }\n      },\n      \"required\": [\"title\", \"date\", \"time\", \"location\", \"description\"],\n      \"additionalProperties\": false\n    },\n    \"response\": { \"type\": \"string\", \"default\": \"\" },\n    \"final_message\": { \"type\": \"string\", \"default\": \"\" }\n  },\n  \"required\": [\"intent\", \"entities\"],\n  \"additionalProperties\": false\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        -1632,
+        400
+      ],
+      "id": "618ce78f-616c-49be-a5e1-30bfbab6470e",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "63ea7a10-1feb-4d47-b7cd-0e21ad6e9505",
+              "name": "chatInput",
+              "value": "={{$json.user_text\n  || $node[\"STATE\"]?.json?.user_text\n  || $node[\"Telegram Trigger\"]?.json?.message?.text\n  || $node[\"Telegram Trigger\"]?.json?.message?.caption\n  || ''}}",
+              "type": "string"
+            },
+            {
+              "id": "c99477d0-51c4-4845-adee-8eb90a09bb1f",
+              "name": "chat_id",
+              "value": "={{$json.chat_id   || $node[\"Agent_Input\"]?.json?.chat_id   || $node[\"Telegram Trigger\"]?.json?.message?.chat?.id}}",
+              "type": "string"
+            },
+            {
+              "id": "392fd72f-e5a7-41f2-ab8f-0da8560d124d",
+              "name": "session_id",
+              "value": "={{ String(\n  $json.chat_id\n  || $node[\"Telegram Trigger\"]?.json?.message?.chat?.id\n  || $runExecutionId\n) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1984,
+        176
+      ],
+      "id": "fc93e647-865f-4c02-9eb8-05264e31da19",
+      "name": "MakeChatInput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -512,
+        368
+      ],
+      "id": "7c2c348e-b68d-465b-9991-ddf1e0637499",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "MUFM7Q50nFRyya7u",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// GuardChat v2 — “sohbet mi yoksa plan mı?” kapısı\nconst text = (\n  $json.user_text ||\n  $node[\"Agent_Input\"]?.json?.user_text ||\n  $node[\"STATE\"]?.json?.user_text ||\n  $node[\"Telegram Trigger\"]?.json?.message?.text ||\n  \"\"\n).toString().trim();\n\nfunction deaccent(s){\n  return (s||\"\").toLowerCase()\n    .replaceAll(\"ı\",\"i\").replaceAll(\"ğ\",\"g\").replaceAll(\"ü\",\"u\")\n    .replaceAll(\"ş\",\"s\").replaceAll(\"ö\",\"o\").replaceAll(\"ç\",\"c\");\n}\nconst t = deaccent(text);\n\n// “plan niyeti” yakalayıcılar (plan/oluştur/ayarla/ekle + zaman/yer sinyali)\nconst planVerbs = /\\b(planla|olustur|oluştur|ayarla|ekle|takvim|etkinlik)\\b/i;\nconst timeSig   = /\\b(\\d{1,2}(:\\d{2})?\\s*-\\s*\\d{1,2}(:\\d{2})?|yarin|bugun|bugün|pzt|sal|çar|per|cts|paz|pazartesi|sali|çarşamba|perşembe|cuma|cumartesi|pazar)\\b/i;\nconst citySig   = /\\b(istanbul|ankara|izmir|bursa|kocaeli|sakarya|sapanca|antalya|adana|konya|gaziantep|kayseri|tekirdag|tekirdağ|mugla|muğla|manisa|balikesir|balıkesir|eskisehir|eskişehir|samsun|trabzon|diyarbakir|diyarbakır|maras|kahramanmaraş|van)\\b/i;\n\n// Sohbeti ancak plan niyeti YOKSA aç\nconst allow_chat = !(planVerbs.test(t) || timeSig.test(t) || citySig.test(t));\n\n// spread'i doğru kullan\nreturn [{\n  json: {\n    ...$json,\n    allow_chat\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -960,
+        320
+      ],
+      "id": "0bd2aef8-54c0-4915-997c-1dc001631cea",
+      "name": "GuardChat"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "18fe7256-203b-4543-8206-89c2554644be",
+              "leftValue": "={{\n(() => {\n  // metni al + normalize\n  const raw = String(\n    $json.user_text\n    || $json.chatInput\n    || $node[\"MakeChatInput\"]?.json?.chatInput\n    || $node[\"Telegram Trigger\"]?.json?.message?.text\n    || \"\"\n  );\n  const lc = raw.toLowerCase();\n  const deaccent = s => s\n    .replaceAll(\"ı\",\"i\").replaceAll(\"ğ\",\"g\").replaceAll(\"ü\",\"u\")\n    .replaceAll(\"ş\",\"s\").replaceAll(\"ö\",\"o\").replaceAll(\"ç\",\"c\");\n  const t = deaccent(lc).replace(/\\s+/g,\" \").trim();\n\n  // PD verisi\n  const PD = $node[\"Parse_Decision\"]?.json || {};\n  const intent = String(PD.intent || \"\");\n  const hasFilters = !!(PD.list_filters && Object.keys(PD.list_filters).length);\n\n  // blok kriterleri\n  const isNumber  = /^\\d+$/.test(t);\n  const isConfirm = /^(evet|hayir|hayır|ok|tamam)$/.test(t);\n  const isAbort   = /(vazgec(?:tim)?|vazgeç(?:tim)?|bosver|boşver|cik|çik|çık|birak|bırak|istemiyorum)/.test(t);\n\n  // liste niyeti: fiil + bağlam (etkinlik/takvim/liste) ya da konu/ay\n  const listVerb  = /(listele|liste(le(r|yin|yelim)?)|listeyi|listesini|goster|göster|goruntule|görüntüle|cek|çek)/;\n  const listCtx   = /\\b(etkinlik(ler\\w*)?|takvim|ajanda|liste)\\b/;\n  const monthWord = /\\b(bu ay|gelecek ay|onumuzdeki ay|önümüzdeki ay|ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)\\b/;\n  const topicWord = /\\b(piknik|mangal|yuruyus|yürüyüş|kamp|okuma|konser|toplanti|buluşma|bulusma)\\b/;\n  const isListy   = (listVerb.test(t) && (listCtx.test(t) || monthWord.test(t) || topicWord.test(t)));\n\n  // iptal niyeti\n  const isCancel = /\\b(iptal(?: ?et)?|sil|kaldir|kaldır)\\b/.test(t) && /\\b(etkinlik(ler\\w*)?|takvim|ajanda)\\b/.test(t);\n\n  // CHAT'e değil, iş koluna gitmesi gereken her şey\n  const routeBlock =\n    intent === 'list_events' ||\n    intent === 'cancel_event' ||\n    isListy || isCancel || hasFilters;\n\n  // TRUE → Chat kolu; o yüzden blokladıklarımızın TERSİ\n  return !(isNumber || isConfirm || isAbort || routeBlock);\n})()\n}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -736,
+        320
+      ],
+      "id": "8fc867cd-cbd5-49cc-b122-db50a038bf73",
+      "name": "IF – chat_guard"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{    String(     $json.sessionId     || $json.chat_id     || $node[\"MakeChatInput\"]?.json?.sessionId     || $node[\"Telegram Trigger\"]?.json?.message?.chat?.id     || $runExecutionId   ).replace(/[^A-Za-z0-9_:-]/g, \"_\") }}",
+        "contextWindowLength": 15
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -416,
+        400
+      ],
+      "id": "ae3923d2-aac3-4a47-8dd3-d4585bf070f2",
+      "name": "Simple Memory3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "STATE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request – Blend (GET)": {
+      "main": [
+        [
+          {
+            "node": "SummarizeSlice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF – resolve_ok?": {
+      "main": [
+        [
+          {
+            "node": "CalcWindow",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram Send – Şehir hatası",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets – Append (events sayfası)": {
+      "main": [
+        [
+          {
+            "node": "fakecalendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets – Update": {
+      "main": [
+        [
+          {
+            "node": "Telegram Send – RESULT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BuildEventRecord": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets – Append (events sayfası)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SummarizeSlice": {
+      "main": [
+        [
+          {
+            "node": "BuildEventRecord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CalcWindow": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request – Blend (GET)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ResolveCity": {
+      "main": [
+        [
+          {
+            "node": "IF – resolve_ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "STATE": {
+      "main": [
+        [
+          {
+            "node": "SWITCH: cancelAction2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "IF = cancelEmpty?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "IF – cancelAction1?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Agent_Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "fakecalendar": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets – Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "FilterMyActive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FilterMyActive": {
+      "main": [
+        [
+          {
+            "node": "CANCEL_LIST",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CANCEL_LIST": {
+      "main": [
+        []
+      ]
+    },
+    "Update (cancel)": {
+      "main": [
+        [
+          {
+            "node": "CANCEL_OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CANCEL_CONFIRM": {
+      "main": [
+        []
+      ]
+    },
+    "IF – cancelAction1?": {
+      "main": [
+        [
+          {
+            "node": "CANCEL_CONFIRM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "CANCEL_ABORT": {
+      "main": [
+        []
+      ]
+    },
+    "Google Calendar – Delete": {
+      "main": [
+        [
+          {
+            "node": "NormalizeDelete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NormalizeDelete": {
+      "main": [
+        [
+          {
+            "node": "IF = delete_ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF = delete_ok?": {
+      "main": [
+        [
+          {
+            "node": "Update (cancel)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CANCEL_ERR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SWITCH: cancelAction2": {
+      "main": [
+        [
+          {
+            "node": "Google Calendar – Delete",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CANCEL_ABORT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF = cancelEmpty?": {
+      "main": [
+        [
+          {
+            "node": "CANCEL_EMPTY",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent_Input": {
+      "main": [
+        [
+          {
+            "node": "MakeChatInput",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse_Decision": {
+      "main": [
+        [
+          {
+            "node": "SWITCH: intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SWITCH: intent": {
+      "main": [
+        [
+          {
+            "node": "IF – ready?1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get row(s) in sheet (chat_id esit)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "GuardChat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BuildFromAgent": {
+      "main": [
+        [
+          {
+            "node": "ResolveCity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet (chat_id esit)": {
+      "main": [
+        [
+          {
+            "node": "FilterMyActiveElse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FilterMyActiveElse": {
+      "main": [
+        [
+          {
+            "node": "Telegram Send (listeyi yaz)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Send – RESULT": {
+      "main": [
+        []
+      ]
+    },
+    "IF – ready?1": {
+      "main": [
+        [
+          {
+            "node": "BuildFromAgent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram Send (soru)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI AgentJSON",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Telegram Send (CHAT)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI AgentJSON": {
+      "main": [
+        [
+          {
+            "node": "Parse_Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI AgentJSON",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MakeChatInput": {
+      "main": [
+        [
+          {
+            "node": "AI AgentJSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GuardChat": {
+      "main": [
+        [
+          {
+            "node": "IF – chat_guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF – chat_guard": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory3": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Istanbul",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "JdOrR1RPQHja1z2z",
+    "saveExecutionProgress": true
+  },
+  "versionId": "1e14a807-a8e1-46c8-ab8c-735296ae44fb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8b7dca2bd9cb2ae9124af7f719bb5aecf3881126ccf2396e018a27c08b5931b5"
+  },
+  "id": "Gq75RcOCAt7mCa08",
+  "tags": []
+}
